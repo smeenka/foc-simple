@@ -17,3 +17,16 @@
 * Torque used for calibration is default 0.25, but can be set before calibration with the tt command
 * bugfix for calibration routine
 * Added example how to measure the pwm output of an angle sensor
+
+## Version 0.2.0 dd 2026-12-06
+
+* Removed support for Embassy, and focus on RTIC 2.0
+* Focus on speed: 
+    * mode control loop default on 5 Khz
+    * pwm generation on 25 khz
+* Focus on code size: binary test-shell is about 27 Kb
+* Removed text based command line interface, and replaced by binary interface, based on cdbus protocol
+* Interfaces are changed a bit: removed trait SensorCurrent and FocSerial, changed PwmDriver.
+* Support for different current modes
+
+1

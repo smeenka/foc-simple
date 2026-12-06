@@ -1,20 +1,15 @@
+pub mod foc_100hz_controller;
+pub mod foc_command;
 pub mod foc_hall_sensor;
 pub mod foc_pwm;
 pub mod foc_simple;
 
-#[cfg(feature = "embassy")]
-pub mod foc_embassy;
-#[cfg(feature = "rtic")]
-pub mod foc_rtic;
-
-pub const MAX_MOTOR_NR: usize = 2;
-pub const COMMAND_CHANNEL_SIZE: usize = 25;
-
 use fixed::types::I16F16;
+pub use foc_hall_sensor::FocHallSensor;
 
-use crate::{EFocSimpleError, FocParam, Result};
+use crate::{EFocSimpleError, Result};
 
-#[derive(Clone, Debug, Copy)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum EModulation {
   /// Generate PWM values based on a sinusoidal waveform.
   ///
@@ -27,23 +22,25 @@ pub enum EModulation {
   /// resective channel should be disabled/set as high impedance.
   Trapezoidal,
   /// Generate PWM values based on a square wave.
-  Square,
+  //Square, not yet working, causes the motor to behave bad
   SpaceVector,
 }
 
 pub trait PwmDriver {
-  /// set the pwm duty cycles for A B and C.
+  /// set the pwm duty cycles for A B and C. on index 0,1,2
   fn set_pwm(&mut self, duty_cycles: [u16; 3]) -> Result<()>;
+  // enable or disable the pwm output stage. If disabled the outputs are of high impedance, sor the motor can freerun
+  fn set_enabled(&mut self, enabled: bool);
 }
 
-#[derive(Clone, Debug, Copy, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum EDir {
   Stopped,
   Cw,
   Ccw,
 }
 
-#[derive(Clone, Debug, Copy, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct CalParams {
   dir: EDir,
   zero: I16F16,
@@ -54,12 +51,20 @@ impl CalParams {
   }
 }
 
-#[derive(Clone, Debug, Copy, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum EFocMode {
   Idle,
   Calibration(Option<CalParams>),
-  Velocity(FocParam),
-  Angle(FocParam),
-  Torque(FocParam),
+  Velocity(bool),
+  Angle(bool),
+  Torque,
   Error(EFocSimpleError),
 }
+#[derive(Clone, Debug, PartialEq)]
+#[repr(u8)]
+pub enum ECurrentMode {
+  None = 0,
+  BackEmfModel = 1,
+  CurrentMeasure = 2,
+}
+
