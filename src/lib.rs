@@ -1,28 +1,34 @@
 #![no_std]
 #![allow(dead_code)]
-use core::future::Future;
-
+pub use crate::cdnet::CdnetPacket;
+pub use crate::tools::shaft_position::ShaftPosition;
 use fixed::types::I16F16;
+use heapless::Vec;
 
-pub use crate::tools::foc_command::FocCommand;
-use crate::tools::shaft_position::ShaftPosition;
-
+//pub use crate::tools::foc_command_line::FocCommandLine;
+pub mod cdnet;
 pub mod foc;
 pub mod tools;
 
-#[derive(Clone, Debug, Copy, PartialEq)]
-pub enum EFocCommand {
-  FocMode(foc::EFocMode),
-  Speed(I16F16),
-  SpeedAcc(I16F16),
-  Angle(I16F16),
-  Torque(I16F16),
-  ShaftPosition(ShaftPosition),
-  TorqueLimit(I16F16),
-  ErrorCount,
+pub const CD_MESSAGE_LEN: usize = 32;
+pub const CD_PACKET_LEN: usize = 37;
+pub const SERIAL_QUEUE_LEN: usize = 50; // serial rcx bytes
+pub const EVENT_QUEUE_LEN: usize = 10; // events to the user interface
+pub const COMMAND_QUEUE_LEN: usize = 10; // commands from the user interface
+pub const COMMAND_QUEUE_NR: usize = 2; // channel 0 for application, 1 for motor 1 2 for motor 2 etc
+
+#[derive(Clone, Debug)]
+pub enum EFocMonitor {
+  DownSample(u32), // down sample. 0 is off
+  Set([bool; 7]),  // enable /disable the 7 7 monitored variablen
+  Get(I16F16),     // request to return a monitor value
+  Sample(Vec<I16F16, 7>),
 }
 
-#[derive(Clone, Debug, Copy, PartialEq)]
+pub type EFocCommand = CdnetPacket;
+pub type EFocEvent = [u8; CD_PACKET_LEN];
+
+#[derive(Clone, Debug, PartialEq)]
 pub enum EFocSimpleError {
   Uninitialized,
   NoMagWarning,
@@ -35,6 +41,9 @@ pub enum EFocSimpleError {
   NoCurrentSensor,
   NotImplementedYet,
   NoData,
+  SerialParseError,
+  VescParseError,
+  VescCrcError,
   Error,
 }
 pub type Result<T> = core::result::Result<T, EFocSimpleError>;
@@ -46,78 +55,8 @@ pub trait SensorAngle {
   fn get_angle(&mut self) -> Result<I16F16>;
 }
 
-#[derive(Clone, Debug, Copy)]
-pub enum EFocAngleSensor<A> {
-  SensorLess,
-  ShaftSensor(A), // contains the implementation of the SensorAngle trait
-  HallSensor,
-}
-
-#[derive(Clone, Debug, Copy)]
-pub enum EFocCurrentSensor<C> {
-  SensorLess,
-  ThreePhase(C), // contains the implementation of the SensorCurrent Trait
-}
-
-#[derive(Clone, Debug, Copy)]
-pub enum EFocAngle {
-  SensorLess,
-  SensorValue(I16F16), // actual measured sensor value
-  Interpolate,         // interpolate actual value
-}
-
-// The trait for getting the current from the motor
-pub trait SensorCurrent {
-  /// Retrieve the current from the sensor.
-  /// Return on success the current array from the sensor, in amperes
-  /// In case 2 phases are sample set the third phase to zero here
-  fn get_current(&mut self) -> Result<[I16F16; 3]>;
-}
-
 pub type MessageRx = [u8; 64];
 pub struct MessageTx {
   pub data: [u8; 64],
   pub len: usize,
-}
-
-pub trait FocSerial {
-  fn receive(&mut self, buffer: &mut [u8]) -> impl Future<Output = Result<usize>>;
-  fn send(&mut self, buffer: &[u8]) -> Result<()>;
-}
-
-#[derive(Clone, Debug, Copy, PartialEq)]
-pub struct FocParam {
-  p: I16F16,
-  i: I16F16,
-  d: I16F16,
-}
-impl FocParam {
-  pub fn new_fp(fp: f32, fi: f32, fd: f32) -> Self {
-    FocParam {
-      p: I16F16::from_num(fp),
-      i: I16F16::from_num(fi),
-      d: I16F16::from_num(fd),
-    }
-  }
-  pub fn new(p: I16F16, i: I16F16, d: I16F16) -> Self {
-    FocParam { p, i, d }
-  }
-  pub fn set_p(&mut self, p: I16F16) {
-    self.p = p
-  }
-  pub fn set_i(&mut self, i: I16F16) {
-    self.i = i
-  }
-  pub fn set_d(&mut self, d: I16F16) {
-    self.d = d
-  }
-  pub fn get_p(&mut self) -> I16F16 {
-    self.p
-  }
-  pub fn get_i(&mut self) -> I16F16 {
-    self.i
-  }
-  pub fn get_d(&mut self) -> I16F16 {
-    self.d
-  }
 }
