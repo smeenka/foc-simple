@@ -1,7 +1,7 @@
 use crate::{
-  cdnet::CdnetPacket, EFocCommand, CD_MESSAGE_LEN, CD_PACKET_LEN, COMMAND_QUEUE_LEN, COMMAND_QUEUE_NR, SERIAL_QUEUE_LEN,
+  CD_MESSAGE_LEN, CD_PACKET_LEN, COMMAND_QUEUE_LEN, COMMAND_QUEUE_NR, EFocCommand, SERIAL_QUEUE_LEN, cdnet::CdnetPacket,
 };
-use crc16::{State, MODBUS};
+use crc16::{MODBUS, State};
 use defmt::info;
 use rtic_sync::channel::{Receiver, Sender};
 

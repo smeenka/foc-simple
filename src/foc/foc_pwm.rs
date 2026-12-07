@@ -1,8 +1,8 @@
 use fixed::types::I16F16;
 use foc::park_clarke::{self};
 
-use crate::foc::{EModulation, PwmDriver};
 use crate::Result;
+use crate::foc::{EModulation, PwmDriver};
 
 pub struct FocPwm<D: PwmDriver> {
   driver: D,

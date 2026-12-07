@@ -1,8 +1,9 @@
-use fixed::types::{I16F16, I32F32, I6F26};
+use fixed::types::{I6F26, I16F16, I32F32};
 
 //use rtt_target::rprintln;
 use crate::{
-  cdnet::CdnetPacket, foc::{ECurrentMode, PwmDriver, foc_simple::FocSimple},
+  cdnet::CdnetPacket,
+  foc::{ECurrentMode, PwmDriver, foc_simple::FocSimple},
 };
 
 impl<D> FocSimple<D>
@@ -32,13 +33,13 @@ where
     // calculate and filter the velocity from the shaft velocity
     let position_delta = self.shaft_position_act.delta();
     let velocity_raw = 100 * position_delta; // in revolutions  per second
-                                                             // filter the velocity with a low pass filter
+    // filter the velocity with a low pass filter
     self.velocity = (velocity_raw + 19 * self.velocity) / 20;
     self.back_emf_calc = match self.current_mode {
-      ECurrentMode::BackEmfModel =>  
-        (velocity_raw.abs() * self.back_emf_factor * I16F16::NEG_ONE)
-        .clamp(I16F16::NEG_ONE/2, I16F16::ZERO),
-      _ => I16F16::ZERO
+      ECurrentMode::BackEmfModel => {
+        (velocity_raw.abs() * self.back_emf_factor * I16F16::NEG_ONE).clamp(I16F16::NEG_ONE / 2, I16F16::ZERO)
+      }
+      _ => I16F16::ZERO,
     };
     // monitor stuff
     self.monitor_tick += 1;

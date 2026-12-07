@@ -1,0 +1,80 @@
+{
+    "reg": {
+        // fmt: [c]: string, b: int8_t, B: uint8_t, h: int16_t, H: uint16_t, i: int32_t, I: uint32_t, f: float
+        // show: 0: normal, 1: hex, 2: bytes
+        "list": [
+            [ 0x0000, 2, "H", 1, "magic_code", "Magic code: 0xcdcd" ],
+            [ 0x000f, 1, "B", 1, "mac", "RS-485 port id, range: 0~254" ],
+
+            [ 0x0030, 1, "B", 0, "dbg_en", "1: Report debug message to host, 0: do not report" ],
+            [ 0x0031, 1, "B", 0, "dbg_raw_en", "1: current, 2: speed, 4: position loop" ],
+             [ 0x0032, 24, "{H,B2}", 1, "dbg_raw", "Config raw debug data sources" ],
+            [ 0x0060, 2, "h", 0, "vel_100", "Velocity filtered (x100)" ],
+            [ 0x0062, 2, "h", 0, "volt_q_mv", "Voltage q in mv" ],
+            [ 0x0064, 2, "h", 0, "volt_d_mv", "Pid_d  output voltage in mv" ],
+
+            [ 0x0100, 1, "B", 0, "enable", "Enable output, 0: disabled 1: enabled" ],
+            [ 0x0101, 1, "B", 0, "mode", "Set motor mode, 0:disabled 1:velocity, 2:angle, 3:torque, 4 velocity open loop,  10:do calibration" ],
+            [ 0x0102, 1, "B", 0, "current_mode", "Set current mode: 0: None, 1 Back Emf Model 2: Measured current"],
+            [ 0x0104, 4, "f", 0, "target", "Set target, speed:rotations/s, angle:rad torque:-1..1" ],
+
+            [ 0x0120, 4, "f", 0, "limit_acc", "Set  acceleration (rad/sec2)" ],
+            [ 0x0124, 4, "f", 0, "limit_vel", "Set  velocity limit for torque (rad/sec)" ],
+
+            [ 0x0140, 4, "i", 0, "rotations", "Shaft rotations" ],
+            [ 0x0144, 2, "h", 0, "angle", "Shaft angle in micro rad" ],
+            [ 0x0148, 4, "f", 0, "act_speed", "Actual speed in rotations/s" ],
+            [ 0x014C, 4, "f", 0, "elec-angle", "Electrical angle (rad)" ],
+            [ 0x0150, 1, "B", 0, "nr-poles", "Motor nr of poles" ],
+            [ 0x0152, 4, "f", 0, "back_emf_corr", "Correction for back_emf in mv  / rotation [0..10]"],
+            
+            [ 0x0180, 20,"{f}", 0, "pid_pos", "Pid position P I D integer_max output_max" ],
+            [ 0x0198, 20,"{f}", 0, "pid_vel", "Pid velocity P I D integer_max output_max" ],
+            [ 0x01B0, 20,"{f}", 0, "pid_torq", "Pid torque P I D integer_max output_max" ],
+            [ 0x01C8, 16,"{f}", 0, "pid_curr_d", "Pid current_d  P I D  integer_max output_max" ],
+
+            [ 0x01FF,  1, "B", 0, "monitor_mask", "Enable monitor mask" ]
+        ],
+        
+        "reg_r": [["magic_code"],["mac"],["vel_100"],["volt_d_mv"],["enable"],["mode"],["current_mode"],["target"],["limit_acc"],["limit_vel"],["rotations"],["angle"],["act_speed"],["elec-angle"],["nr-poles"],["back_emf_corr"],["pid_pos"],["pid_vel"],["pid_torq"],["pid_curr_d"],["monitor_mask"]],
+        "reg_w": [["magic_code"],["mac"],["dbg_raw"],["vel_100"],["volt_d_mv"],["enable"],["mode"],["current_mode"],["target"],["limit_acc"],["limit_vel"],["rotations"],["angle"],["act_speed"],["elec-angle"],["nr-poles"],["back_emf_corr"],["pid_pos"],["pid_vel"],["pid_torq"],["pid_curr_d"],["monitor_mask"]],
+        "less_r": [["tp_pos"],["tp_speed","tp_accel"],["state","tgt_iq"]],
+        "less_w": [["tp_pos"],["tp_speed","tp_accel"],["state"],["tgt_speed"],["tgt_iq"]]
+    },
+    
+    "plot": {
+        "mask": "monitor_mask",
+        "reg_overlay": [
+            // addr, ofs, len, type, name
+            //[0x1234, 8, 4, "f", "name"],
+            //["pid_i_sq_ki", 20, 4, "f", "sq tgt"]
+        ],
+        "plots": [
+            {
+                "cfg_reg": "dbg_raw",
+                "x_fmt": "H1",
+                "label": ["N",  "angle"],
+                "cal": {
+                },
+                "fft": {
+                    "sample_rate": 20751.953,
+                    "size": 4096
+                }
+            }, {
+                "cfg_reg": "dbg_raw",
+                "x_fmt": "H1",
+                "label": ["N", "vel_100", "rotations"],
+                "cal": {
+                }
+            }, {
+                "cfg_reg": "dbg_raw",
+                "x_fmt": "H1",
+                "label": ["N", "volt_q_mv","volt_d_mv"],
+                "cal": {
+                }
+            }
+        ]
+    },
+    
+    "iap": { "reboot": 0x0005, "keep_bl": 0x0006, "batch_pkts": 3 }
+}

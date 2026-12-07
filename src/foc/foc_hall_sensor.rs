@@ -10,10 +10,6 @@ impl FocHallSensor {
   /// Return -1 if the raw state is invalid
   #[inline]
   pub fn calc_hall_state(raw_state: usize) -> i8 {
-    if raw_state > 7 {
-      -1
-    } else {
-      HALL_STATE_TABLE[raw_state]
-    }
+    if raw_state > 7 { -1 } else { HALL_STATE_TABLE[raw_state] }
   }
 }

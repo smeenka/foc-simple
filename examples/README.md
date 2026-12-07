@@ -1,24 +1,30 @@
 # foc_simple_test
 
-Tests are done with 2 boards
+Tests are done with 3 boards
 * storm32 v1.31    gimbal board for 3 small gimbal motors
 * nucleo-f103rb + x-nucleo-IHMO7m1 hat
+* snr8503 - cheap chinese blcd driver board 20 Amp 80 volt.
 
 # Storm32 
 
 Connected to this board are 2 2804H small Gimbal motors. For feedback an as5600 magnetic encoder board is mounted on the back of the motor. 
 
-For the shell tests one needs to solder a hc08 bluetooth module on the back.
+For this test only one motor is tested. It is possible to control 2 or 3 motors. Change the COMMAND_QUEUE_NR for this.
+Also the register description file (cdnet_gui) must be changed
 
-In folder rtic-storm32 there is one test for using an AS5600 angle sensor in pwm mode. How to program the AS 5600 so that it does output the pwm is not in scope here.
-
-Note that for this test the hc08 bluetooth module should NOT be mounted, as the TX of of the hc08 would interfere. The storm32 board does not have enough resourses to use both.
-
-In the embassy folder (storm32) the left motor is tested in sensorless mode.
+For the shell tests one needs to solder a hc08 bluetooth module on the back. On linux one can connect to the serial port over BLE4.0 with the help of **[BLE-SERIAL](https://pypi.org/project/ble-serial/)**. This setup is not very stable.
 
 The right motor in the test does have an AS5600 angle sensor,connected via I2C.
 
-Note: This setup is not stable for me, possible due to cheap Chinese storm32 board. The i2c bus does get blocked after a while. 
+## Build and run
+
+Copy the memory.x file from the folder examples/storm32 to the parent folder (examples)
+
+To build an run an example in the src/bin folder one has to:
+* connect the board with an stlink probe
+* step into one the example dirs examples/f103-cb
+* cargo run --release --bin your-selected-binary
+
 
 
 ## Nucleo nucleo-f103rb
@@ -39,20 +45,39 @@ Now all hall sensors can be handled by one interrupt (EXTI15_10). This is import
 
 The push button on the nucleo board can be used now (connected to PC13), if needed. In RTIC it will generate the EXTI15_10 interupt.
 
+## Build and run
+
+Copy the memory.x file from the folder examples/f103-cb to the parent folder (examples)
+
+To build an run an example in the src/bin folder one has to:
+* connect the board with an stlink probe
+* step into one the example dirs examples/f103-cb
+* cargo run --release --bin your-selected-binary
+
 ## foc_impl
 
 The module foc_impl in the application directory provides all implementations for the traits, as needed for the library. 
 
 This can be used as example and starting point how to implement these interfaces.
 
+# SNR8503 blcd power board
+
+The snr8503 is a Chinese BLCD board with remarkable capabilities (20 Amperes at 80 volt) and good quality, and very cheap.
+
+The control chip on the board is a dedicated chinese chip. A first version of the HAL for this chip is available, but yet very incomplete. Some peripherals inside the chip are dedicated for the job (hal input and bldc motor timer) and very usefull.
+
+Flashing the chip can be done very well with the pico-probe. 
+More information agout how to flash the board, see the **[README.MD](https://github.com/smeenka/snr8503x-hal/blob/main/examples/README.md)** in github  repository 
 
 ## Build and run
 
-To buils an run an example in the src/bin folder one has to:
-* connect the board with an stlink probe
-* step into one of the example dirs (eg: cd rtic-f103-cb)
-* check the runner in ./cargo/config.toml 
-* cargo run --release --bin test-shell
+Copy the memory.x file from the folder examples/snr8503-foc to the parent folder (examples)
+
+To build an run an example in the src/bin folder one has to:
+* connect the board with a pico-probe
+* step into one the example dirs examples/snr8503-foc
+* BINARY=<binary> make flash
+
 
 ## Available tests
 
@@ -62,13 +87,25 @@ To buils an run an example in the src/bin folder one has to:
 |test-pwm|Test the FocPwm object | Only the last step in foc flow is tested: the current loop and the PWM generation from the desired torque and flux  |
 |test-angle-pwm|Test angle sensor in PWM mode|In folder  rtic-storm32|
 |test-velocity|Test FOC in velocity mode with angle sensor feedback| 
-test-shell-sec|Test the command line user interface, with no FOC configured, and loaded| Does show that the user interface can even run without any active FOC. User interface is fully decoupled from ccontrol layer
+test-cdnet-debug|Test the cdnet command line interface, with no FOC configured, and loaded| Does show that the user interface can even run without any active FOC. User interface is fully decoupled from ccontrol layer
 |test-shell|Test the foc library with the command line user interface|Full operation of foc motors via the serial command line interface|
 
-## Embassy compared to RTIC
+# CdNet-gui
 
-RTIC 2.0 seems to me more suited for the foc application than Embassy, because different parts of the application can run on on different priority levels.
+The command line interface in this version of foc-simple is replaced with a binary version. The motors cannot be controlled manually for a command shell anymore, without extra tooling.
 
-Current the Embassy example implementation has a big flaw: the serial communication is not buffered, and interfering with the motor operation. Especially the command **help** does interfere, as it does printout the long help text.
+The commandline is based on the cdbus interface. More information you find in :https://github.com/dukelec/cdbus_gui. Also about the cdbus standard.
 
-The RTIC implementation does use the same command interpretator, but does not has this flaw, as the foc control layer runs on a higer priority then the command interpretator.
+Install the cdbus_gui on you local computer. Copy the register descripton file (found in examples/snr85o3-foc/cdbus_gui) in the cdbus_gui/config directory.
+
+How to use cdbus-gui:
+* open the serial port for your device
+* Under devices fill in a name and the bus address (00:00:20)
+* Select a register description in the dropdown list (cdblcd-v0.1.1.json)
+* A new tab is opened, with all the registers
+* Enable the output stage (write '1' to register 0x100)
+* Do calibration (write '10' to register 0x101)
+* Select a mode, eg velocity (write '1' to register 0x101)
+* Write target speed to target register (0x104) (in revolutions/sec)
+
+![cdbus images](images/cdbus_devices.png)

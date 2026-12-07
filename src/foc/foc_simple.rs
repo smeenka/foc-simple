@@ -1,18 +1,16 @@
-use fixed::types::{I16F16, I48F16, I6F26};
+use fixed::types::{I6F26, I16F16, I48F16};
 use foc::park_clarke::{ThreePhaseBalancedReferenceFrame, clarke, park};
 
 use crate::foc::ECurrentMode;
 use crate::foc::foc_pwm::FocPwm;
+use crate::{COMMAND_QUEUE_LEN, EFocCommand, EVENT_QUEUE_LEN};
 use crate::{
+  EFocEvent, EFocSimpleError, Result, ShaftPosition,
   cdnet::CdnetPacket,
   foc::{EFocMode, PwmDriver},
   tools::foc_pid::FocPid,
-  EFocEvent, EFocSimpleError, Result, ShaftPosition,
 };
-use crate::{EFocCommand, COMMAND_QUEUE_LEN, EVENT_QUEUE_LEN};
 use rtic_sync::channel::{Receiver, Sender};
-
-
 
 pub struct FocSimple<D: PwmDriver> {
   // user control
@@ -49,10 +47,10 @@ pub struct FocSimple<D: PwmDriver> {
 
   // internal state for the current controller
   pub(crate) foc_pwm: FocPwm<D>,
-  pub(crate) current_mode:ECurrentMode,
+  pub(crate) current_mode: ECurrentMode,
   pub(crate) voltage_d: I16F16,
-  pub(crate) current_u:I16F16, 
-  pub(crate) current_v:I16F16,
+  pub(crate) current_u: I16F16,
+  pub(crate) current_v: I16F16,
   pub(crate) back_emf_factor: I16F16,
   pub(crate) back_emf_calc: I16F16,
   pub(crate) pid_current_d: FocPid,
@@ -127,10 +125,10 @@ where
 
       // internal state for the current controller
       foc_pwm,
-      current_mode:ECurrentMode::None,
+      current_mode: ECurrentMode::None,
       voltage_d: I16F16::ZERO,
-      current_u:I16F16::ZERO, 
-      current_v:I16F16::ZERO,
+      current_u: I16F16::ZERO,
+      current_v: I16F16::ZERO,
       back_emf_factor: I16F16::ZERO,
       back_emf_calc: I16F16::ZERO,
       pid_current_d: FocPid::new(I16F16::ZERO, I16F16::ZERO, I16F16::ZERO),
@@ -210,10 +208,10 @@ where
   pub fn set_position_req(&mut self, req: ShaftPosition) {
     self.shaft_position_req = req;
   }
-  pub fn set_back_emf_factor(&mut self, factor: I16F16) { 
-    self.back_emf_factor = (factor.clamp(I16F16::ZERO, I16F16::ONE * 10)) /1000;
+  pub fn set_back_emf_factor(&mut self, factor: I16F16) {
+    self.back_emf_factor = (factor.clamp(I16F16::ZERO, I16F16::ONE * 10)) / 1000;
   }
-  pub fn set_current_mode(&mut self, mode: ECurrentMode)  {
+  pub fn set_current_mode(&mut self, mode: ECurrentMode) {
     self.current_mode = mode;
   }
 
@@ -233,9 +231,9 @@ where
       }
       EFocMode::Velocity(true) => {
         // note that in sensorless mode the shaft_position_req is the electrical angle of the shaft
-        let delta_electrical_angle = (self.nr_poles as i32)* self.speed_delta_inc;
+        let delta_electrical_angle = (self.nr_poles as i32) * self.speed_delta_inc;
         self.shaft_position_req.inc(delta_electrical_angle); // increment requested angle in rad/s
-                                                             // set the torque with the torque limit function
+        // set the torque with the torque limit function
         self.electrical_angle = I16F16::from_num(self.shaft_position_req.get_angle());
         self.voltage_request = self.pid_velocity.output_max();
       }
@@ -278,15 +276,18 @@ where
     // then the current loop
     // sin and cos needed for both the forward loop (v_q, v_d) to pwm, as for the reverse (measured current to i_1, idt
     let (sin_angle, cos_angle) = cordic::sin_cos(self.electrical_angle);
-    self.voltage_d = match self.current_mode  {
+    self.voltage_d = match self.current_mode {
       ECurrentMode::None => I16F16::ZERO,
       ECurrentMode::BackEmfModel => self.back_emf_calc,
       ECurrentMode::CurrentMeasure => {
-        let twophase_frame = clarke(ThreePhaseBalancedReferenceFrame { a:self.current_u, b: self.current_v},);
-        let rotation_frame =  park(cos_angle, sin_angle, twophase_frame);
+        let twophase_frame = clarke(ThreePhaseBalancedReferenceFrame {
+          a: self.current_u,
+          b: self.current_v,
+        });
+        let rotation_frame = park(cos_angle, sin_angle, twophase_frame);
         self.pid_current_d.update(I16F16::ZERO, rotation_frame.d)
       }
-    }; 
+    };
     // send the values to the output stage
     self
       .foc_pwm
@@ -435,7 +436,7 @@ where
   /// Eg for a 12 bits analog measurement in the app code one should:
   /// let current_u_ = I16F16::from_num();
   /// let current_u = current_u / 4048;
-  pub fn update_current_u_v(&mut self, current_u:I16F16, current_v:I16F16) {
+  pub fn update_current_u_v(&mut self, current_u: I16F16, current_v: I16F16) {
     self.current_u = current_u;
     self.current_v = current_v;
   }

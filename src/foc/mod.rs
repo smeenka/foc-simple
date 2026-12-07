@@ -67,4 +67,3 @@ pub enum ECurrentMode {
   BackEmfModel = 1,
   CurrentMeasure = 2,
 }
-

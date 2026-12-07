@@ -16,18 +16,14 @@ version = "0.2.0"
 
 [dependencies]
 cordic = "0.1.5"
-cortex-m = {version = "0.7", features = ["critical-section-single-core"]}
-cortex-m-rt = "0.7"
 embedded-hal = "1.0"
 fixed = "1.31"
 foc = "0.3.0"
 heapless = {version = "0.9", default-features = false}
-panic-probe = {version = "1.0.0", features = ["print-defmt"]}
 defmt     = {version ="1.1"}
 crc16 = "0.4"
-rtic-time = {version = "2.0", features = []}
 rtic-sync = {version = "1.5", features = []}
-log = "0.4"
+
 [profile.release]
 # disable lto optimization
 debug = 2
@@ -36,6 +32,4 @@ lto = true
 [profile.dev]
 opt-level = "s"
 
-[dev-dependencies]
-env_logger = "0.11"
 

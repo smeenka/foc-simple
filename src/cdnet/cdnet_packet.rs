@@ -1,5 +1,5 @@
-use crate::{EFocEvent, CD_MESSAGE_LEN, CD_PACKET_LEN};
-use crc16::{State, MODBUS};
+use crate::{CD_MESSAGE_LEN, CD_PACKET_LEN, EFocEvent};
+use crc16::{MODBUS, State};
 use defmt::info;
 use fixed::types::I16F16;
 

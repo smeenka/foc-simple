@@ -1,9 +1,11 @@
 use defmt::info;
-use fixed::types::{I16F16, I6F26};
+use fixed::types::{I6F26, I16F16};
 
 use crate::{
-  cdnet::CdnetPacket, foc::{
-    ECurrentMode, EDir, EFocMode, PwmDriver, foc_simple::{ECalibrateState, FocSimple},
+  cdnet::CdnetPacket,
+  foc::{
+    ECurrentMode, EDir, EFocMode, PwmDriver,
+    foc_simple::{ECalibrateState, FocSimple},
   },
 };
 
@@ -106,7 +108,7 @@ where
         if !message.has_error() {
           self.current_mode = mode;
         }
-      },
+      }
       0x04 => self.set_target(message.fetch_i16f16()),
       0x20 => self.speed_acc = message.fetch_i16f16() / 100,
       0x24 => self.set_velocity_limit(message.fetch_i16f16()),
@@ -116,7 +118,7 @@ where
         self.shaft_position_act.set_angle(I6F26::from_num(angle));
       }
       0x4C => self.electrical_angle = message.fetch_i16f16(),
-      0x50 => self.set_nr_poles(message.fetch_u8()), 
+      0x50 => self.set_nr_poles(message.fetch_u8()),
       0x52 => self.set_back_emf_factor(message.fetch_i16f16()),
       0x80 => self.pid_angle.deserialize(&mut message),
       0x98 => self.pid_velocity.deserialize(&mut message),
@@ -147,7 +149,9 @@ where
           self.calibration_state = ECalibrateState::Init;
         }
       },
-      EFocMode::Angle(_param) => {}
+      EFocMode::Angle(_param) => {
+        self.shaft_position_act.set_rotations(0);
+      }
       EFocMode::Velocity(_) => {
         info!("Set Foc mode: Velocity");
         self.speed_act = I16F16::ZERO;

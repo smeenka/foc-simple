@@ -1,4 +1,4 @@
-use fixed::types::{I16F16, I48F16, I6F26};
+use fixed::types::{I6F26, I16F16, I48F16};
 
 #[derive(Clone, PartialEq)]
 /// Shaft postions consists of a rotations and angle. The angle can count for -31 to 31 (6 bits), with a precision of 26 float bits
@@ -89,7 +89,7 @@ impl ShaftPosition {
   /// Get the delta shaftposition compared with previous stored one. The returned value is in revolutions. Set the previous to now
   pub fn delta(&mut self) -> I16F16 {
     let rotations_diff: I16F16 = I16F16::from_num(self.rotations - self.rotations_prev);
-    let angle_diff= (self.angle - self.angle_prev) / I6F26::TAU;
+    let angle_diff = (self.angle - self.angle_prev) / I6F26::TAU;
     self.angle_prev = self.angle;
     self.rotations_prev = self.rotations;
     rotations_diff + I16F16::from_num(angle_diff)
