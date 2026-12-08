@@ -5,11 +5,16 @@ use crate::{
   cdnet::CdnetPacket,
   foc::{ECurrentMode, PwmDriver, foc_simple::FocSimple},
 };
-
+/// The FocSimple implementation is split in several modules, to make the code more readable
+/// This module contains the function to execute at exact 100 hz:
+/// calculate the velocity from the acceleration, calculate the deltas for the shaft updates 
+/// calculate the back_emf_factor, from the raw (unfiltered) velocity
+/// provide the monitoring functions
 impl<D> FocSimple<D>
 where
   D: PwmDriver,
 {
+  /// This function should be called inside a timer interrupt with exact 100hz 
   pub fn update_100hz(&mut self) {
     // calculate the actual speed from the acceleration and requested speed
     let req = self.target;
@@ -57,6 +62,7 @@ where
         if p.idx() >= 30 {
           // 32 payload bytes and 5 message bytes
           _ = self.event_queue.try_send(p.take_packet());
+
         } else {
           self.monitor_packet0 = Some(p);
         }

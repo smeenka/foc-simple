@@ -8,7 +8,8 @@ use crate::{
     foc_simple::{ECalibrateState, FocSimple},
   },
 };
-
+/// The FocSimple implementation is split in several modules, to make the code more readable
+/// This module contains the user interface API interaction functions
 impl<D> FocSimple<D>
 where
   D: PwmDriver,

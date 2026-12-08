@@ -35,7 +35,6 @@ impl PwmDriverImpl {
 
 impl PwmDriver for PwmDriverImpl {
   fn set_pwm(&mut self, phases: [u16; 3]) -> Result<()> {
-    //rprintln!("a:{} \tb:{} \tc:{}", phases[0], phases[1], phases[2]);
     self.pwm_a.set_duty(phases[0]);
     self.pwm_b.set_duty(phases[1]);
     self.pwm_c.set_duty(phases[2]);

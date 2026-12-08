@@ -21,7 +21,7 @@ mod app {
   use foc_simple::foc::foc_pwm::FocPwm;
   use foc_simple::foc::foc_simple::FocSimple;
   use foc_simple::foc::FocHallSensor;
-  use foc_simple::{EFocCommand, EFocEvent, COMMAND_QUEUE_LEN, COMMAND_QUEUE_NR, EVENT_QUEUE_LEN, SERIAL_QUEUE_LEN};
+  use foc_simple::{FocCommand, FocEvent, COMMAND_QUEUE_LEN, COMMAND_QUEUE_NR, EVENT_QUEUE_LEN, SERIAL_QUEUE_LEN};
   use rtic_monotonics::fugit::{Rate, RateExtU32};
 
   use foc_simple::CdnetPacket;
@@ -36,7 +36,7 @@ mod app {
   use snr8503x_hal::motor::{self, Config, Motor, MotorEvent};
   use snr8503x_hal::serial::{self, Event, Serial, SerialTx};
   use snr8503x_hal::system::{System, SystemDev};
-  use snr8503x_hal::timer::{self, Timer0, Timer1, TimerEvent};
+  use snr8503x_hal::timer::{self, Timer0, Timer1, TimerEvent, TimerClkDiv};
   use snr8503x_hal::watchdog::Watchdog;
   #[shared]
   struct Shared {
@@ -47,15 +47,14 @@ mod app {
   struct Local {
     led: Pin,
     hall: HallSensor,
-    tx1: SerialTx,
     timer0: Timer0,
     timer1: Timer1,
     sender_rxb: Sender<'static, u8, SERIAL_QUEUE_LEN>,
     serial: Serial,
     event_sender: EventSender,
     cdnet_command: CdnetSlaveCommand,
-    receiver0: Receiver<'static, EFocCommand, COMMAND_QUEUE_LEN>, // "application" queue
-    sender_ev: Sender<'static, EFocEvent, EVENT_QUEUE_LEN>,
+    receiver0: Receiver<'static, FocCommand, COMMAND_QUEUE_LEN>, // "application" queue
+    sender_ev: Sender<'static, FocEvent, EVENT_QUEUE_LEN>,
   }
 
   #[init]
@@ -85,7 +84,6 @@ mod app {
 
     serial.listen(Event::RxDone);
     let mut tx0 = serial.split_tx();
-    let tx1 = serial.split_tx();
 
     writeln!(&mut tx0, "T\r").unwrap();
 
@@ -98,9 +96,7 @@ mod app {
     let timer0 = Timer0::init(cx.device.timer0, config);
     timer0.listen(TimerEvent::OverZero);
 
-    let config = timer::Config::default()
-      .clk_div(timer::TimerClkDiv::Div16)
-      .threshold(29_999); // 100 hzjjj
+    let config = timer::Config::default().hz_100();
     let timer1 = Timer1::init(cx.device.timer1, config);
     timer1.listen(TimerEvent::OverZero);
 
@@ -116,11 +112,11 @@ mod app {
 
     let (sender_rxb, receiver_rxb) = make_channel!(u8, SERIAL_QUEUE_LEN);
 
-    let (sender0, receiver0) = make_channel!(EFocCommand, COMMAND_QUEUE_LEN);
-    let (sender1, receiver1) = make_channel!(EFocCommand, COMMAND_QUEUE_LEN);
+    let (sender0, receiver0) = make_channel!(FocCommand, COMMAND_QUEUE_LEN);
+    let (sender1, receiver1) = make_channel!(FocCommand, COMMAND_QUEUE_LEN);
     let command_queues = [sender0, sender1];
 
-    let (sender_ev, receiver_ev) = make_channel!(EFocEvent, EVENT_QUEUE_LEN);
+    let (sender_ev, receiver_ev) = make_channel!(FocEvent, EVENT_QUEUE_LEN);
 
     let cdnet_command = CdnetSlaveCommand::new(receiver_rxb, command_queues);
     let event_sender = EventSender::new(tx0, 0x20, receiver_ev);
@@ -137,7 +133,6 @@ mod app {
       Shared { foc_simple },
       Local {
         led,
-        tx1,
         timer0,
         timer1,
         sender_rxb,
@@ -216,7 +211,7 @@ mod app {
     cx.local.timer0.unpend_all();
   }
   // interrupt driven receive task for timer1
-  #[task(binds=TIMER1_IRQn, local=[timer1], shared=[foc_simple], priority = 3)]
+  #[task(binds=TIMER1_IRQn, local=[timer1 ], shared=[foc_simple], priority = 3)]
   fn timer1_task(mut cx: timer1_task::Context) {
     cx.shared.foc_simple.lock(|foc| {
       foc.update_100hz();
@@ -235,7 +230,7 @@ mod app {
     }
   }
   // interrupt driven hall change
-  #[task(binds=HALL_IRQn, local=[tx1, hall], shared=[foc_simple], priority = 3)]
+  #[task(binds=HALL_IRQn, local=[hall], shared=[foc_simple], priority = 3)]
   fn hall_task(mut cx: hall_task::Context) {
     let (change, overflow, sw) = cx.local.hall.is_all_event();
     if change {
@@ -247,11 +242,11 @@ mod app {
       cx.local.hall.clear_event(HallEvent::Change);
     }
     if overflow {
-      //writeln!(&mut cx.local.tx1, "Overlow");
+      //info!("Overlow");
       cx.local.hall.clear_event(HallEvent::Overflow);
     }
     if sw {
-      //writeln!(&mut cx.local.tx1, "C:{} t:{}", cx.local.hall.read_value(), cx.local.hall.read_width());
+      //info!("C:{} t:{}", cx.local.hall.read_value(), cx.local.hall.read_width());
       cx.local.hall.clear_event(HallEvent::Software);
     }
   }

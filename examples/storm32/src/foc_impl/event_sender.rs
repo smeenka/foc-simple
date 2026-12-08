@@ -1,5 +1,5 @@
 use defmt::info;
-use foc_simple::{CdnetPacket, EFocEvent, EVENT_QUEUE_LEN};
+use foc_simple::{CdnetPacket, FocEvent, EVENT_QUEUE_LEN};
 use rtic_sync::channel::Receiver;
 use stm32f1xx_hal::pac::USART1;
 use stm32f1xx_hal::serial::Tx;
@@ -7,12 +7,12 @@ use stm32f1xx_hal::serial::Tx;
 pub struct EventSender {
   // user request
   serial: Tx<USART1>,
-  event_queue: Receiver<'static, EFocEvent, EVENT_QUEUE_LEN>,
+  event_queue: Receiver<'static, FocEvent, EVENT_QUEUE_LEN>,
   _id: u8,
 }
 
 impl EventSender {
-  pub fn new(serial: Tx<USART1>, _id: u8, event_queue: Receiver<'static, EFocEvent, EVENT_QUEUE_LEN>) -> Self {
+  pub fn new(serial: Tx<USART1>, _id: u8, event_queue: Receiver<'static, FocEvent, EVENT_QUEUE_LEN>) -> Self {
     EventSender {
       serial,
       event_queue,

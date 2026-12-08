@@ -1,16 +1,16 @@
-use foc_simple::{CdnetPacket, EFocEvent, EVENT_QUEUE_LEN};
+use foc_simple::{CdnetPacket, FocEvent, EVENT_QUEUE_LEN};
 use rtic_sync::channel::Receiver;
 use snr8503x_hal::serial::SerialTx;
 
 pub struct EventSender {
   // user request
   serial: SerialTx,
-  event_queue: Receiver<'static, EFocEvent, EVENT_QUEUE_LEN>,
+  event_queue: Receiver<'static, FocEvent, EVENT_QUEUE_LEN>,
   _id: u8,
 }
 
 impl EventSender {
-  pub fn new(serial: SerialTx, _id: u8, event_queue: Receiver<'static, EFocEvent, EVENT_QUEUE_LEN>) -> Self {
+  pub fn new(serial: SerialTx, _id: u8, event_queue: Receiver<'static, FocEvent, EVENT_QUEUE_LEN>) -> Self {
     EventSender {
       serial,
       event_queue,

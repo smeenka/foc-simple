@@ -23,7 +23,7 @@ mod app {
   use foc_simple::foc::foc_pwm::FocPwm;
   use foc_simple::foc::foc_simple::FocSimple;
   use foc_simple::foc::{EFocMode, EModulation};
-  use foc_simple::{CdnetPacket, EFocCommand, EFocEvent, COMMAND_QUEUE_LEN, EVENT_QUEUE_LEN, SERIAL_QUEUE_LEN};
+  use foc_simple::{CdnetPacket, FocCommand, FocEvent, COMMAND_QUEUE_LEN, EVENT_QUEUE_LEN, SERIAL_QUEUE_LEN};
   use rtic_monotonics::fugit::{Instant, Rate, RateExtU32};
   use rtic_sync::{channel::*, make_channel};
   use stm32f1::Periph;
@@ -70,8 +70,8 @@ mod app {
     side: bool,
     event_sender: EventSender,
     cdnet_command: CdnetSlaveCommand,
-    receiver0: Receiver<'static, EFocCommand, COMMAND_QUEUE_LEN>, // "application" queue
-    event0: Sender<'static, EFocEvent, EVENT_QUEUE_LEN>,
+    receiver0: Receiver<'static, FocCommand, COMMAND_QUEUE_LEN>, // "application" queue
+    event0: Sender<'static, FocEvent, EVENT_QUEUE_LEN>,
     sender_rxb: Sender<'static, u8, SERIAL_QUEUE_LEN>,
   }
 
@@ -149,12 +149,12 @@ mod app {
 
     let (sender_rxb, receiver_rxb) = make_channel!(u8, SERIAL_QUEUE_LEN);
 
-    let (sender0, receiver0) = make_channel!(EFocCommand, COMMAND_QUEUE_LEN);
-    let (sender1, receiver1) = make_channel!(EFocCommand, COMMAND_QUEUE_LEN);
-    let (sender2, receiver2) = make_channel!(EFocCommand, COMMAND_QUEUE_LEN);
+    let (sender0, receiver0) = make_channel!(FocCommand, COMMAND_QUEUE_LEN);
+    let (sender1, receiver1) = make_channel!(FocCommand, COMMAND_QUEUE_LEN);
+    let (sender2, receiver2) = make_channel!(FocCommand, COMMAND_QUEUE_LEN);
     let command_queues = [sender0, sender1];
 
-    let (sender_ev, receiver_ev) = make_channel!(EFocEvent, EVENT_QUEUE_LEN);
+    let (sender_ev, receiver_ev) = make_channel!(FocEvent, EVENT_QUEUE_LEN);
 
     let cdnet_command = CdnetSlaveCommand::new(receiver_rxb, command_queues);
     let event_sender = EventSender::new(tx, 0x20, receiver_ev);

@@ -29,4 +29,10 @@
 * Interfaces are changed a bit: removed trait SensorCurrent and FocSerial, changed PwmDriver.
 * Support for different current modes
 
-1
+## Version 0.2.1 dd 2026-12-08
+
+* No functional changes
+* fixed small bug (velocity limit read value)
+* Code cleaning
+* Renamed al EFocCommand to FocCommand and all EFocEvent to FocEvent.
+* Added more documentation to the code

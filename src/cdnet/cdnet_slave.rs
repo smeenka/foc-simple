@@ -1,5 +1,5 @@
 use crate::{
-  CD_MESSAGE_LEN, CD_PACKET_LEN, COMMAND_QUEUE_LEN, COMMAND_QUEUE_NR, EFocCommand, SERIAL_QUEUE_LEN, cdnet::CdnetPacket,
+  CD_MESSAGE_LEN, CD_PACKET_LEN, COMMAND_QUEUE_LEN, COMMAND_QUEUE_NR, FocCommand, SERIAL_QUEUE_LEN, cdnet::CdnetPacket,
 };
 use crc16::{MODBUS, State};
 use defmt::info;
@@ -7,10 +7,16 @@ use rtic_sync::channel::{Receiver, Sender};
 
 const DEBUG_PACKET_LEN_NOCRC: usize = CD_PACKET_LEN - 2;
 
+/// Listen to a byte stream of received bytes from the remote host. Parse and transform into a FocCommand
+/// and  send the command to the selected command queue
+/// A command queue is selected with the register address, 
+/// For example register 0x244 will address register 0x44 in motor2 (queue on index 2)
+/// For example register 0x1 will address register 1 in the application (queue 0)
+/// Note that default the nr of queues is 2 (application and one motor) due to the limited memory in some platforms
 pub struct CdnetSlaveCommand {
   // user request
   receiver_rxb: Receiver<'static, u8, SERIAL_QUEUE_LEN>,
-  command_queues: [Sender<'static, EFocCommand, COMMAND_QUEUE_LEN>; COMMAND_QUEUE_NR],
+  command_queues: [Sender<'static, FocCommand, COMMAND_QUEUE_LEN>; COMMAND_QUEUE_NR],
 }
 enum EParseState {
   SenderId,
@@ -24,13 +30,16 @@ enum EParseState {
 impl CdnetSlaveCommand {
   pub fn new(
     receiver_rxb: Receiver<'static, u8, SERIAL_QUEUE_LEN>,
-    command_queues: [Sender<'static, EFocCommand, COMMAND_QUEUE_LEN>; COMMAND_QUEUE_NR],
+    command_queues: [Sender<'static, FocCommand, COMMAND_QUEUE_LEN>; COMMAND_QUEUE_NR],
   ) -> Self {
     CdnetSlaveCommand {
       receiver_rxb,
       command_queues,
     }
   }
+  /// task which must be awaited on with an async task in the application
+  /// The task will search the incoming byte stream for valid packets, with a correct CRC. 
+  /// If a valid packet is found the packet is transformed into a CdnetPacket struct
   pub async fn task(&mut self) {
     let mut parse_state = EParseState::SenderId;
     let mut packet_idx = 0_usize;
@@ -64,28 +73,6 @@ impl CdnetSlaveCommand {
             }
           }
           EParseState::Payload => {
-            packet[packet_idx] = c;
-            /*
-            if packet_idx == 4 {
-              match c {
-                1 | 5| 6 => {
-                  packet_idx += 1;
-                  parse_state     // assume packet must be longer than 4
-                }
-                _ => {
-                  info!("Invalid function");
-                  EParseState::SenderId
-                }
-              }
-            } else {
-              if packet_idx >= ((packet[2] + 3) as usize) {
-                EParseState::Checksum1
-              } else {
-                packet_idx += 1;
-                parse_state
-              }
-            }
-            */
             packet[packet_idx] = c;
             packet_idx += 1;
             if packet_idx >= ((packet[2] + 3) as usize) {

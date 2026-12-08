@@ -4,6 +4,13 @@ use foc::park_clarke::{self};
 use crate::Result;
 use crate::foc::{EModulation, PwmDriver};
 
+/// The PwmDriver is able the translate for the given angle and requested voltage_q and voltage_d
+/// the actual PWM values for the motor timer.
+/// For this it uses inverse park and clarke transformations, to transform the static incoming request
+/// to the rotiong frame with the 3 pwm values for the motor.
+/// The Generic type D must be provided by the user of this function, with the nitty gritty details of the
+/// current board and processor
+/// The PwmDriver is a member of the FocSimple struct. But being a separate entity, it can be tested seperatly.
 pub struct FocPwm<D: PwmDriver> {
   driver: D,
   enabled: bool,

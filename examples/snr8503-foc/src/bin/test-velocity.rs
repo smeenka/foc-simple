@@ -20,7 +20,7 @@ mod app {
   use foc_simple::foc::foc_simple::FocSimple;
   use foc_simple::foc::EFocMode;
   use foc_simple::foc::{foc_pwm::FocPwm, EModulation, FocHallSensor};
-  use foc_simple::{EFocCommand, EFocEvent, COMMAND_QUEUE_LEN, EVENT_QUEUE_LEN};
+  use foc_simple::{FocCommand, FocEvent, COMMAND_QUEUE_LEN, EVENT_QUEUE_LEN};
   use rtic_monotonics::fugit::{Instant, Rate, RateExtU32};
   use rtic_sync::{channel::*, make_channel};
   use snr8503_foc::foc_impl::event_sender::EventSender;
@@ -46,7 +46,7 @@ mod app {
     tx1: SerialTx,
     timer0: Timer0,
     timer1: Timer1,
-    receiver_ev: Receiver<'static, EFocEvent, EVENT_QUEUE_LEN>,
+    receiver_ev: Receiver<'static, FocEvent, EVENT_QUEUE_LEN>,
   }
 
   #[init]
@@ -84,9 +84,7 @@ mod app {
     let timer0 = Timer0::init(cx.device.timer0, config);
     timer0.listen(TimerEvent::OverZero);
 
-    let config = timer::Config::default()
-      .clk_div(timer::TimerClkDiv::Div16)
-      .threshold(29_999); // 100 hzjjj
+    let config = timer::Config::default().hz_100();
     let timer1 = Timer1::init(cx.device.timer1, config);
     timer1.listen(TimerEvent::OverZero);
 
@@ -99,8 +97,8 @@ mod app {
     let pwm_driver = PwmDriverImpl::new(motor);
     let foc_pwm = FocPwm::new(pwm_driver, max, 0.5);
 
-    let (sender1, receiver1) = make_channel!(EFocCommand, COMMAND_QUEUE_LEN);
-    let (sender_ev, receiver_ev) = make_channel!(EFocEvent, EVENT_QUEUE_LEN);
+    let (sender1, receiver1) = make_channel!(FocCommand, COMMAND_QUEUE_LEN);
+    let (sender_ev, receiver_ev) = make_channel!(FocEvent, EVENT_QUEUE_LEN);
 
     let mut foc_simple = FocSimple::new(receiver1, sender_ev.clone(), foc_pwm);
     foc_simple.set_nr_poles(4);

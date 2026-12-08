@@ -23,7 +23,7 @@ mod app {
   use foc_simple::foc::foc_simple::FocSimple;
   use foc_simple::foc::EFocMode;
   use foc_simple::foc::{foc_pwm::FocPwm, EModulation, FocHallSensor};
-  use foc_simple::{EFocCommand, EFocEvent, COMMAND_QUEUE_LEN, EVENT_QUEUE_LEN};
+  use foc_simple::{FocCommand, FocEvent, COMMAND_QUEUE_LEN, EVENT_QUEUE_LEN};
   use rtic_monotonics::fugit::{Instant, Rate, RateExtU32};
   use rtic_sync::{channel::*, make_channel};
   use stm32f1xx_hal::gpio::{PA15, PB10, PB14};
@@ -51,7 +51,7 @@ mod app {
     hall2: PB14<Input<PullUp>>,
     hall3: PB10<Input<PullUp>>,
     timer2: CounterHz<TIM2>,
-    sender: Sender<'static, EFocCommand, COMMAND_QUEUE_LEN>,
+    sender: Sender<'static, FocCommand, COMMAND_QUEUE_LEN>,
   }
 
   #[init]
@@ -134,8 +134,8 @@ mod app {
     let mut foc_pwm = FocPwm::new(pwm_driver, max, 0.4);
     foc_pwm.set_enabled(true);
 
-    let (sender, receiver) = make_channel!(EFocCommand, COMMAND_QUEUE_LEN);
-    let (retour_sender, retour_receiver) = make_channel!(EFocEvent, EVENT_QUEUE_LEN);
+    let (sender, receiver) = make_channel!(FocCommand, COMMAND_QUEUE_LEN);
+    let (retour_sender, retour_receiver) = make_channel!(FocEvent, EVENT_QUEUE_LEN);
 
     let mut foc_simple = FocSimple::new(receiver, retour_sender, foc_pwm);
     foc_simple.set_nr_poles(4);

@@ -21,7 +21,7 @@ mod app {
   use foc_simple::foc::ECurrentMode;
   use foc_simple::foc::EFocMode;
   use foc_simple::foc::{foc_pwm::FocPwm, EModulation, FocHallSensor};
-  use foc_simple::{EFocCommand, EFocEvent, COMMAND_QUEUE_LEN, EVENT_QUEUE_LEN};
+  use foc_simple::{FocCommand, FocEvent, COMMAND_QUEUE_LEN, EVENT_QUEUE_LEN};
   use rtic_monotonics::fugit::{Instant, Rate, RateExtU32};
   use rtic_sync::{channel::*, make_channel};
   use snr8503_foc::foc_impl::event_sender::EventSender;
@@ -102,9 +102,7 @@ mod app {
     let timer0 = Timer0::init(cx.device.timer0, config);
     timer0.listen(TimerEvent::OverZero);
 
-    let config = timer::Config::default()
-      .clk_div(timer::TimerClkDiv::Div16)
-      .threshold(29_999); // 100 hzjjj
+    let config = timer::Config::default().clk_div(TimerClkDiv::Div16).threshold(30_000);
     let timer1 = Timer1::init(cx.device.timer1, config);
     timer1.listen(TimerEvent::OverZero);
 
@@ -117,8 +115,8 @@ mod app {
     let pwm_driver = PwmDriverImpl::new(motor);
     let foc_pwm = FocPwm::new(pwm_driver, max, 0.8);
 
-    let (_, receiver1) = make_channel!(EFocCommand, COMMAND_QUEUE_LEN);
-    let (sender_ev, _) = make_channel!(EFocEvent, EVENT_QUEUE_LEN);
+    let (_, receiver1) = make_channel!(FocCommand, COMMAND_QUEUE_LEN);
+    let (sender_ev, _) = make_channel!(FocEvent, EVENT_QUEUE_LEN);
 
     let mut foc_simple = FocSimple::new(receiver1, sender_ev, foc_pwm);
     foc_simple.set_nr_poles(4);
@@ -224,8 +222,8 @@ mod app {
     cx.shared.foc_simple.lock(|foc| {
       foc.set_foc_mode(EFocMode::Velocity(false));
       foc.set_velocity_limit(I16F16::TAU * 50);
-      foc.set_back_emf_factor(I16F16::ONE * 4);
-      foc.set_current_mode(ECurrentMode::BackEmfModel);
+      //foc.set_back_emf_factor(I16F16::ONE * 4);
+      //foc.set_current_mode(ECurrentMode::BackEmfModel);
     });
     loop {
       cx.shared.target.lock(|t| {

@@ -25,8 +25,8 @@ pub enum EFocMonitor {
   Sample(Vec<I16F16, 7>),
 }
 
-pub type EFocCommand = CdnetPacket;
-pub type EFocEvent = [u8; CD_PACKET_LEN];
+pub type FocCommand = CdnetPacket;
+pub type FocEvent = [u8; CD_PACKET_LEN];
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum EFocSimpleError {

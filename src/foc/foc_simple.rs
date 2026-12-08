@@ -3,19 +3,26 @@ use foc::park_clarke::{ThreePhaseBalancedReferenceFrame, clarke, park};
 
 use crate::foc::ECurrentMode;
 use crate::foc::foc_pwm::FocPwm;
-use crate::{COMMAND_QUEUE_LEN, EFocCommand, EVENT_QUEUE_LEN};
+use crate::{COMMAND_QUEUE_LEN, FocCommand, EVENT_QUEUE_LEN};
 use crate::{
-  EFocEvent, EFocSimpleError, Result, ShaftPosition,
+  FocEvent, EFocSimpleError, Result, ShaftPosition,
   cdnet::CdnetPacket,
   foc::{EFocMode, PwmDriver},
   tools::foc_pid::FocPid,
 };
 use rtic_sync::channel::{Receiver, Sender};
 
+/// The FocSimple implementation is split in several modules, to make the code more readable
+/// This module contains the struct definition and the actual foc code.
+/// Note that all public functions can be and will be used in a concurrent way.
+/// The library itself does not contain any guard against this concurrent access by design.
+/// Assumed is that the library is used as a shared resource in RTIC, and that the concurrent access
+/// is guarded by RTIC.
+/// If one does not want to use RTIC for whatever reason, one has to provide a mechanisme for concurrent access.
 pub struct FocSimple<D: PwmDriver> {
   // user control
-  pub(crate) command_queue: Receiver<'static, EFocCommand, COMMAND_QUEUE_LEN>,
-  pub(crate) event_queue: Sender<'static, EFocEvent, EVENT_QUEUE_LEN>,
+  pub(crate) command_queue: Receiver<'static, FocCommand, COMMAND_QUEUE_LEN>,
+  pub(crate) event_queue: Sender<'static, FocEvent, EVENT_QUEUE_LEN>,
 
   // internal state for the velocity controller
   pub(crate) speed_acc: I16F16, // in rad/100 ms
@@ -61,7 +68,7 @@ pub struct FocSimple<D: PwmDriver> {
   hall_step_base: u8, // After eah full state transition ( 6 hall steps, this will increment or decrement)
   hall_step_prev: u8,
   hall_step_max: u8,      // nr_poles * 6
-  hall_step_angle: I6F26, // current calculated hall angle included with the optional interpolation
+  hall_step_angle: I6F26, // current calculated hall angle
   // monitoring
   pub(crate) monitor_mask: u8,
   pub(crate) monitor_reload: u32,
@@ -86,8 +93,8 @@ where
   D: PwmDriver,
 {
   pub fn new(
-    command_queue: Receiver<'static, EFocCommand, COMMAND_QUEUE_LEN>,
-    event_queue: Sender<'static, EFocEvent, EVENT_QUEUE_LEN>,
+    command_queue: Receiver<'static, FocCommand, COMMAND_QUEUE_LEN>,
+    event_queue: Sender<'static, FocEvent, EVENT_QUEUE_LEN>,
     foc_pwm: FocPwm<D>,
   ) -> FocSimple<D> {
     FocSimple {
@@ -187,7 +194,7 @@ where
   }
   pub fn velocity_limit(&self) -> I16F16 {
     let result = I16F16::from_num(self.velocity_limit_delta);
-    result * self.inner_loop_hz
+    result * self.inner_loop_hz / I16F16::TAU
   }
   /// return the busy flag, to see if the calibration is finished, or the target angle is reached
   pub fn is_idle(&self) -> bool {
@@ -215,10 +222,13 @@ where
     self.current_mode = mode;
   }
 
-  /// update the state of the foc controller. as fast as possible
-  /// Returned is a vector with the 3 pwm  values, in range -1..1
+  /// Update the state of the foc controller. as fast as possible
+  /// In the foc_mode step the voltage_request (voltage_q) is calculated
+  /// In the current mode step the voltage_d is calculatated
+  /// Finally in the output stage, voltage_q_ and voltage_d with the sinus and cosinus ot the 
+  /// current electrical angle is send to the pwm_driver output stage
   pub fn update_foc(&mut self) -> Result<()> {
-    // first do the foc mode (voltage, angle or torque)
+    // First calculate the voltage_request from the foc mode (voltage, angle or torque)
     match &self.foc_mode {
       EFocMode::Idle => self.voltage_request = I16F16::ZERO,
       EFocMode::Error(e) => return Err(e.clone()),
@@ -273,9 +283,10 @@ where
     }
     // be sure to limit the requested torque voltage to the given limits
 
-    // then the current loop
     // sin and cos needed for both the forward loop (v_q, v_d) to pwm, as for the reverse (measured current to i_1, idt
     let (sin_angle, cos_angle) = cordic::sin_cos(self.electrical_angle);
+
+    // Then calculate the voltage_d from the currentmode
     self.voltage_d = match self.current_mode {
       ECurrentMode::None => I16F16::ZERO,
       ECurrentMode::BackEmfModel => self.back_emf_calc,
@@ -295,8 +306,9 @@ where
   }
 
   /// Calculate the direction of the sensor in relation to the direction of the motor
+  /// And the position of the sensor
   /// If needed invert the direction of the sensor
-  /// Returned is a tuple of electrical angle and torque
+  /// The function will adjust the electrical angle, and the requested and actual shaft position
   fn do_calibration(&mut self) -> Result<()> {
     let req = &self.shaft_position_req;
     let act = &self.shaft_position_act;
@@ -316,15 +328,15 @@ where
           if act.rotations == 0 && act.angle == I16F16::ZERO {
             self.calibration_state = ECalibrateState::Init;
             self.foc_mode = EFocMode::Error(EFocSimpleError::NoMotorMovement);
-            //rprintln!("No motor movement detected");
+            //info!("No motor movement detected");
           } else {
             // set the direction
             if act.get_position() < 0 {
               // reverse the direction in the driver. Motor must run in the same dir as the sensor
-              //rprintln!("Direction inversed");
+              //info!("Direction inversed");
               self.angle_inversed = true
             } else {
-              //rprintln!("Direction not inversed");
+              //info!("Direction not inversed");
               self.angle_inversed = false
             }
             self.calibration_state = ECalibrateState::FindOffset;
@@ -345,7 +357,7 @@ where
           }
           self.electrical_offset = offset;
           self.calibration_state = ECalibrateState::ReturnToStart;
-          //rprintln!("Electrical offset:{}", self.electrical_offset);
+          //info!("Electrical offset:{}", self.electrical_offset);
         } else {
           // rotate with 10 rad/sec positive
           self.shaft_position_req.inc((I6F26::ONE * 10) / self.inner_loop_hz);
@@ -358,7 +370,7 @@ where
           // correct the actual shaft angle.
           let curr_angle = self.shaft_position_act.get_angle();
           self.electrical_angle = I16F16::from_num(curr_angle) * (self.nr_poles as i32) - self.electrical_offset;
-          //rprintln!("Calibration finished");
+          //info!("Calibration finished");
           return Ok(());
         } else {
           // rotate with 10 rad/sec negative
@@ -375,19 +387,22 @@ where
     Ok(())
   }
 
+  /// If working with an angle senser, update the actual shaft position with the measured angle
+  /// The given measured angle should be in range 0..TAU
   pub fn update_angle_from_sensor(&mut self, measured_angle: I16F16) {
     let angle = I6F26::from_num(measured_angle);
     self.shaft_position_act.update_shaft_angle(angle);
     self.electrical_angle = measured_angle * (self.nr_poles as i32) - self.electrical_offset;
   }
 
-  // HALL related stuff
-  // hall state can have valid values: 1,2,3,4,5,6 Invalid is -1
-  // from the hall state calculate the shaft actual angle.
+  /// If working with digital hall sensors, update the actual shaft position from the given logical hall state
+  /// The given hall state can have values 0, 1, 2, 3, 4. 5. All other values are invalid
+  /// From the previous hall state and the current hall state it is evaluated if the step is valid, and if so
+  /// the direction of the step (CC or CCW)
   pub fn update_angle_from_hall(&mut self, hall_state: i8) {
     if hall_state < 0 {
       self.hall_error_count += 1;
-      //rprintln!("Error Invalid hall state {}", hall_state,);
+      //info!("Error Invalid hall state {}", hall_state,);
     } else {
       let prev = self.hall_step_prev;
       self.hall_step_prev = hall_state as u8;
@@ -400,7 +415,7 @@ where
               self.hall_step_base = 0;
             }
           } else if prev != 1 {
-            //rprintln!("Error change new:{} old:{}", hall_state, prev);
+            //info!("Error change new:{} old:{}", hall_state, prev);
             self.hall_error_count += 1;
           }
         }
@@ -412,7 +427,7 @@ where
               self.hall_step_base -= 6;
             }
           } else if prev != 4 {
-            //rprintln!("Error change new:{} old:{}", hall_state, prev);
+            //info!("Error change new:{} old:{}", hall_state, prev);
             self.hall_error_count += 1;
           }
         }
@@ -420,22 +435,21 @@ where
       };
 
       let hall_state_idx = self.hall_step_base + hall_state as u8;
-      // calculate the not interpolated angle
+      // calculate the angle
       let mut angle = self.hall_step_angle * hall_state_idx as i32;
       if self.angle_inversed {
         angle = I6F26::TAU - angle;
       }
       self.shaft_position_act.update_shaft_angle(angle);
       self.electrical_angle = I16F16::from_num(angle) * (self.nr_poles as i32) - self.electrical_offset;
-      self.shaft_position_act.update_shaft_angle(angle);
-      self.electrical_angle = I16F16::from_num(angle) * (self.nr_poles as i32) - self.electrical_offset;
     }
   }
 
-  /// update measured current u and v. Values should be normalized between 0 and 1.
+  /// If the current mode is ECurrentMode::CurrentMeasure update the measured current for 2 phases u and v
+  /// The given values should be should be normalized between 0 and 1.
   /// Eg for a 12 bits analog measurement in the app code one should:
-  /// let current_u_ = I16F16::from_num();
-  /// let current_u = current_u / 4048;
+  /// let mut current_u = I16F16::from_num(measured_value);
+  /// current_u = current_u / 4048;
   pub fn update_current_u_v(&mut self, current_u: I16F16, current_v: I16F16) {
     self.current_u = current_u;
     self.current_v = current_v;

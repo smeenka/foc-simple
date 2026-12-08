@@ -1,8 +1,10 @@
-use crate::{CD_MESSAGE_LEN, CD_PACKET_LEN, EFocEvent};
+use crate::{CD_MESSAGE_LEN, CD_PACKET_LEN, FocEvent};
 use crc16::{MODBUS, State};
 use defmt::info;
 use fixed::types::I16F16;
 
+/// this struct can deserialize an incoming byte frame into a packet
+/// At the same time a packet is prepared which eventually can be send back to the host
 #[derive(Clone, Debug)]
 pub struct CdnetPacket {
   packet: [u8; CD_PACKET_LEN],
@@ -111,7 +113,7 @@ impl CdnetPacket {
     self.queue_nr
   }
   /// take packet from this object and invalidate (drop_) the object
-  pub fn take_packet(self) -> EFocEvent {
+  pub fn take_packet(self) -> FocEvent {
     self.packet
   }
   pub fn add_data(&mut self, data: &[u8]) {
@@ -197,6 +199,9 @@ impl CdnetPacket {
     }
   }
 
+  /// The already present return packet is prepared for sending.
+  /// The correct length is set, and the crc is added to the packet
+  /// Returned is a byte slice, which can be send to the remote host
   pub fn prepare_return_packet(packet: &mut [u8]) -> &[u8] {
     let mut mlen = packet[2] as usize;
     if mlen > CD_MESSAGE_LEN {
@@ -210,7 +215,8 @@ impl CdnetPacket {
     &packet[0..(plen + 2)]
   }
 
-  pub fn debug_packet(my_id: u8, message: &str) -> EFocEvent {
+  /// Constructor for a debug package, for adding log messages
+  pub fn debug_packet(my_id: u8, message: &str) -> FocEvent {
     let mut packet = [0; CD_PACKET_LEN];
     packet[0] = my_id; // function: info
     packet[3] = 0x40; // host port
@@ -218,6 +224,7 @@ impl CdnetPacket {
     CdnetPacket::add_message(&mut packet, message);
     packet
   }
+  /// add a textual message to the debug packet
   pub fn add_message(packet: &mut [u8], message: &str) {
     let mut idx = 5;
     for b in message.as_bytes() {
@@ -230,6 +237,7 @@ impl CdnetPacket {
     idx += 1;
     packet[2] = idx as u8 - 3; // the lenght of the content only, without crc and the 3 start bytes
   }
+  /// Constructor for a graph package, for adding visual graph data
   pub fn graph_packet(my_id: u8, channel: u8, time: u16) -> CdnetPacket {
     let mut packet = [0; CD_PACKET_LEN];
     packet[0] = my_id; // function: info

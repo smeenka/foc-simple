@@ -344,7 +344,7 @@ dependencies = [
 
 [[package]]
 name = "foc-simple"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "cordic",
  "crc16",
@@ -836,7 +836,7 @@ dependencies = [
 [[package]]
 name = "snr8503-pac"
 version = "0.1.0"
-source = "git+https://github.com/smeenka/snr8503x-hal#5c946a3d7949bdfae45b7145ec2e318918bade84"
+source = "git+https://github.com/smeenka/snr8503x-hal#4196f7fa22c1a78ebe4ab49d16ca0ccc1c392646"
 dependencies = [
  "cortex-m",
  "cortex-m-rt",
@@ -846,8 +846,8 @@ dependencies = [
 
 [[package]]
 name = "snr8503x-hal"
-version = "0.1.0"
-source = "git+https://github.com/smeenka/snr8503x-hal#5c946a3d7949bdfae45b7145ec2e318918bade84"
+version = "0.1.1"
+source = "git+https://github.com/smeenka/snr8503x-hal#4196f7fa22c1a78ebe4ab49d16ca0ccc1c392646"
 dependencies = [
  "cortex-m",
  "cortex-m-rt",

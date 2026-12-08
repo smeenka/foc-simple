@@ -27,8 +27,8 @@ foc-simple = {path = "../..", version = "0.2.0"}
 heapless = {version = "0.9", default-features = false}
 rtic = {features = ["thumbv6-backend"], version = "2.2.0"}
 rtic-monotonics = {features = ["cortex-m-systick"], version = "2.1.0"}
-snr8503x-hal = {git = "https://github.com/smeenka/snr8503x-hal" }
-snr8503-pac = { git = "https://github.com/smeenka/snr8503x-hal" , features = ["rt", "critical-section"] }
+snr8503x-hal = {git = "https://github.com/smeenka/snr8503x-hal", version="0.1" }
+snr8503-pac = { git = "https://github.com/smeenka/snr8503x-hal" , version="0.1", features = ["rt", "critical-section"] }
 rtic-sync = {version = "1.5", features = []}
 portable-atomic={version="1.15", default-features = false, features=["critical-section"]}
 

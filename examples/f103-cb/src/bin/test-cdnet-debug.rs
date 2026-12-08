@@ -20,7 +20,7 @@ mod app {
   use super::*;
   use f103_cb::foc_impl::event_sender::EventSender;
   use foc_simple::cdnet::{CdnetPacket, CdnetSlaveCommand};
-  use foc_simple::{EFocCommand, EFocEvent, COMMAND_QUEUE_LEN, COMMAND_QUEUE_NR, EVENT_QUEUE_LEN, SERIAL_QUEUE_LEN};
+  use foc_simple::{FocCommand, FocEvent, COMMAND_QUEUE_LEN, COMMAND_QUEUE_NR, EVENT_QUEUE_LEN, SERIAL_QUEUE_LEN};
   use rtic_monotonics::fugit::{Rate, RateExtU32};
   use rtic_sync::{channel::*, make_channel};
   use stm32f1xx_hal::{
@@ -45,12 +45,12 @@ mod app {
     led: PC13<Output<PushPull>>,
     event_sender: EventSender,
     cdnet_command: CdnetSlaveCommand,
-    receiver0: Receiver<'static, EFocCommand, COMMAND_QUEUE_LEN>,
-    receiver1: Receiver<'static, EFocCommand, COMMAND_QUEUE_LEN>,
-    event00: Sender<'static, EFocEvent, EVENT_QUEUE_LEN>,
-    event01: Sender<'static, EFocEvent, EVENT_QUEUE_LEN>,
-    event02: Sender<'static, EFocEvent, EVENT_QUEUE_LEN>,
-    event1: Sender<'static, EFocEvent, EVENT_QUEUE_LEN>,
+    receiver0: Receiver<'static, FocCommand, COMMAND_QUEUE_LEN>,
+    receiver1: Receiver<'static, FocCommand, COMMAND_QUEUE_LEN>,
+    event00: Sender<'static, FocEvent, EVENT_QUEUE_LEN>,
+    event01: Sender<'static, FocEvent, EVENT_QUEUE_LEN>,
+    event02: Sender<'static, FocEvent, EVENT_QUEUE_LEN>,
+    event1: Sender<'static, FocEvent, EVENT_QUEUE_LEN>,
     sender_rxb: Sender<'static, u8, SERIAL_QUEUE_LEN>,
   }
 
@@ -97,9 +97,9 @@ mod app {
     rx.listen();
 
     let (sender_rxb, receiver_rxb) = make_channel!(u8, SERIAL_QUEUE_LEN);
-    let (sender0, receiver0) = make_channel!(EFocCommand, COMMAND_QUEUE_LEN);
-    let (sender1, receiver1) = make_channel!(EFocCommand, COMMAND_QUEUE_LEN);
-    let (sender_ev, receiver_ev) = make_channel!(EFocEvent, EVENT_QUEUE_LEN);
+    let (sender0, receiver0) = make_channel!(FocCommand, COMMAND_QUEUE_LEN);
+    let (sender1, receiver1) = make_channel!(FocCommand, COMMAND_QUEUE_LEN);
+    let (sender_ev, receiver_ev) = make_channel!(FocEvent, EVENT_QUEUE_LEN);
 
     let command_queues = [sender0, sender1];
     let cdnet_command = CdnetSlaveCommand::new(receiver_rxb, command_queues);
