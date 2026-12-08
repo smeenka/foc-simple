@@ -23,7 +23,7 @@ cortex-m-rt = "0.7"
 embedded-hal = "1.0"
 fixed = "1.31"
 nb = "1.1.0"
-foc-simple = {path = "../..", version = "0.2.0"}
+foc-simple = {path = "../..", version = "0.2"}
 heapless = {version = "0.9", default-features = false}
 rtic = {features = ["thumbv6-backend"], version = "2.2.0"}
 rtic-monotonics = {features = ["cortex-m-systick"], version = "2.1.0"}
