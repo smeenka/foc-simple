@@ -32,7 +32,7 @@ mod app {
   use snr8503x_hal::motor::{self, Config, Motor, MotorEvent};
   use snr8503x_hal::serial::{self, Event, Serial, SerialTx};
   use snr8503x_hal::system::{System, SystemDev};
-  use snr8503x_hal::timer::{self, Timer0, Timer1, TimerEvent};
+  use snr8503x_hal::timer::{self, Timer0, Timer1, TimerEvent,TimerClkDiv};
   use snr8503x_hal::watchdog::Watchdog;
 
   #[shared]
@@ -222,8 +222,8 @@ mod app {
     cx.shared.foc_simple.lock(|foc| {
       foc.set_foc_mode(EFocMode::Velocity(false));
       foc.set_velocity_limit(I16F16::TAU * 50);
-      //foc.set_back_emf_factor(I16F16::ONE * 4);
-      //foc.set_current_mode(ECurrentMode::BackEmfModel);
+      foc.set_back_emf_factor(I16F16::ONE * 4);
+      foc.set_current_mode(ECurrentMode::BackEmfModel);
     });
     loop {
       cx.shared.target.lock(|t| {

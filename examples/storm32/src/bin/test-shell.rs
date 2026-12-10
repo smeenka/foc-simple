@@ -55,7 +55,7 @@ mod app {
   #[shared]
   struct Shared {
     foc_l: FocSimple<LeftDriverImpl>,
-    foc_r: FocSimple<RightDriverImpl>,
+    //foc_r: FocSimple<RightDriverImpl>,
   }
 
   #[local]
@@ -63,7 +63,7 @@ mod app {
     rx: Rx<USART1>,
     led: PB12<Output<PushPull>>,
     sensor_l: SensorAngleLeft,
-    sensor_r: SensorAngleRight,
+    //sensor_r: SensorAngleRight,
     timer1: CounterHz<TIM1>,
     timer4: CounterHz<TIM4>,
     counter: usize,
@@ -111,6 +111,7 @@ mod app {
 
     // angle sensors
     // Configure I2C1 for right wheel
+    /*
     let scl = gpiob.pb6;
     let sda = gpiob.pb7;
     let mut i2c_r = I2c::new(
@@ -122,7 +123,7 @@ mod app {
     //type is: I2c<Periph<RegisterBlock, 1073763328>>
     // wrap as5600 object to make the SensorAngle interface available
     let sensor_r = SensorAngleRight::new(i2c_r);
-
+    */
     // Configure I2C2 for left wheel
     let scl = gpiob.pb10;
     let sda = gpiob.pb11;
@@ -187,6 +188,7 @@ mod app {
     let pwm_driver_l = LeftDriverImpl::new(channels3.2, channels3.1, channels3.0);
     let pwm_l = FocPwm::new(pwm_driver_l, max, 1.0);
 
+    /* 
     // right wheel
     // a0 is not used for pwm, but needed to let the pwm2.split() succeed
     // a1 connected to m2B
@@ -203,30 +205,32 @@ mod app {
 
     let pwm_driver_r = RightDriverImpl::new(channels2.0, channels2.1, channels2.2);
     let pwm_r = FocPwm::new(pwm_driver_r, max, 1.0);
-
+    */
     // setup the foc_simple implementations
     let mut foc_l = FocSimple::new(receiver1, sender_ev.clone(), pwm_l);
     foc_l.set_nr_poles(7);
     foc_l.set_inner_loop_hz(1000);
 
+    /*
     let mut foc_r = FocSimple::new(receiver2, sender_ev.clone(), pwm_r);
     foc_r.set_nr_poles(7);
     foc_r.set_inner_loop_hz(1000);
+    */
 
     // Schedule the blinking task
+    blink_task::spawn().ok();
     cdnet_event_task::spawn().ok();
     cdnet_command_task::spawn().ok();
     receiver0_task::spawn().ok();
-    hz100_task::spawn().ok();
 
     let counter = 0;
     (
-      Shared { foc_l, foc_r },
+      Shared { foc_l, /*foc_r*/ },
       Local {
         rx,
         led,
         sensor_l,
-        sensor_r,
+        //sensor_r,
         timer1,
         timer4,
         counter,
@@ -240,20 +244,13 @@ mod app {
     )
   }
 
-  #[task(shared = [foc_l, foc_r], priority = 2)]
-  async fn hz100_task(mut cx: hz100_task::Context) {
-    let mut now = Mono::now();
+  #[task(local = [led], priority = 1)]
+  async fn blink_task(cx: blink_task::Context) {
+    let mut instant = Mono::now();
     loop {
-      cx.shared.foc_l.lock(|foc| {
-        foc.update_100hz();
-        foc.handle_command_queue();
-      });
-      cx.shared.foc_r.lock(|foc| {
-        foc.update_100hz();
-        foc.handle_command_queue();
-      });
-      now += 10.millis();
-      Mono::delay_until(now).await;
+      cx.local.led.toggle();
+      instant += 1.secs();
+      Mono::delay_until(instant).await;
     }
   }
 
@@ -301,7 +298,7 @@ mod app {
   }
 
   // ticker task generating signals with 1000 hrz
-  #[task(binds=TIM1_UP, local=[timer1 ], shared=[foc_l, foc_r], priority = 4)]
+  #[task(binds=TIM1_UP, local=[timer1 ], shared=[foc_l], priority = 3)]
   fn tim1_task(mut cx: tim1_task::Context) {
     // high speed inner loop for left
     cx.shared.foc_l.lock(|foc| {
@@ -312,49 +309,51 @@ mod app {
     });
     // high speed inner loop for right
 
+    /* only one motor for now 
     cx.shared.foc_r.lock(|foc| {
       match foc.update_foc() {
         Ok(_) => (),
         Err(e) => info!("Error"),
       };
     });
+    */
 
     cx.local.timer1.clear_interrupt(Event::Update);
   }
 
   // ticker task generating signals with 200 hrz
-  #[task(binds=TIM4, local=[timer4, sensor_l, sensor_r, led, counter, side], shared=[foc_l, foc_r],  priority = 3)]
+  #[task(binds=TIM4, local=[timer4, sensor_l, counter], shared=[foc_l],  priority = 3)]
   fn tim4_task(mut cx: tim4_task::Context) {
     let mut count = cx.local.counter;
-    if *count > 499 {
+    *count += 1;
+    if *count >= 5 {
       *count = 0;
-      cx.local.led.toggle();
+      cx.shared.foc_l.lock(|foc| {
+        foc.update_100hz();
+        foc.handle_command_queue();
+      });
+    } 
+    let angle_l = cx.local.sensor_l.get_angle();
+    if let Ok(a) = angle_l {
+      cx.shared.foc_l.lock(|foc| {
+        foc.update_angle_from_sensor(a);
+      });
     } else {
-      *count += 1;
-    }
-    cx.local.side.toggle();
-    if *cx.local.side {
-      let angle_l = cx.local.sensor_l.get_angle();
-      if let Ok(a) = angle_l {
-        cx.shared.foc_l.lock(|foc| {
-          foc.update_angle_from_sensor(a);
-        });
-      } else {
-        info!("l ang err")
-      };
+      info!("l ang err")
+    };
+    /* only one motor for now
+    let angle_r = cx.local.sensor_r.get_angle();
+    if let Ok(a) = angle_r {
+      cx.shared.foc_r.lock(|foc| {
+        foc.update_angle_from_sensor(a);
+      });
     } else {
-      let angle_r = cx.local.sensor_r.get_angle();
-      if let Ok(a) = angle_r {
-        cx.shared.foc_r.lock(|foc| {
-          foc.update_angle_from_sensor(a);
-        });
-      } else {
-        info!("r ang err")
-      };
-    }
+      info!("r ang err")
+    };
+    */
     cx.local.timer4.clear_interrupt(Event::Update);
   }
-  #[task(binds=USART1, local = [sender_rxb, rx], priority = 2)]
+  #[task(binds=USART1, local = [sender_rxb, rx], priority = 4)]
   fn uart_rx_task(cx: uart_rx_task::Context) {
     while cx.local.rx.is_rx_not_empty() {
       if let Ok(b) = cx.local.rx.read() {

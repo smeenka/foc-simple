@@ -7,14 +7,12 @@ Tests are done with 3 boards
 
 # Storm32 
 
-Connected to this board are 2 2804H small Gimbal motors. For feedback an as5600 magnetic encoder board is mounted on the back of the motor. 
+Connected to this board is one 2804H small Gimbal motor. For feedback an as5600 magnetic encoder board is mounted on the back of the motor. 
+For this test only one motor is tested. For 2 motors the current setup is not suited, highspeed access over 2 i2c ports is not stable is my assumption.
 
-For this test only one motor is tested. It is possible to control 2 or 3 motors. Change the COMMAND_QUEUE_NR for this.
-Also the register description file (cdnet_gui) must be changed
+Note that with this library it is perfectly possible to control 2 or more motors.
 
-For the shell tests one needs to solder a hc08 bluetooth module on the back. On linux one can connect to the serial port over BLE4.0 with the help of **[BLE-SERIAL](https://pypi.org/project/ble-serial/)**. This setup is not very stable.
-
-The right motor in the test does have an AS5600 angle sensor,connected via I2C.
+The serial port should be connected to the RC connector near MOTO.
 
 ## Build and run
 
