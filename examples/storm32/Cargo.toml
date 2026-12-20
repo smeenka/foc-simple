@@ -31,7 +31,7 @@ rtic-monotonics = {features = ["cortex-m-systick"], version = "2.1"}
 rtic-sync = {version = "1.5", features = []}
 rtt-target = {version = "0.6.1", features = ["log", "defmt"]}
 stm32f1 = "0.16.0"
-stm32f1xx-hal = {features = ["rtic", "stm32f103", "medium"], version = "0.11"}
+stm32f1xx-hal = {features = ["rtic", "stm32f103", "high"], version = "0.11"}
 
 [profile.release]
 codegen-units = 1 # Reduce number of codegen units to increase optimizations
