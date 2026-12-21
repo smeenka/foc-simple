@@ -1,6 +1,8 @@
 use fixed::types::I16F16;
 
-use crate::{cdnet::CdnetPacket, tools::shaft_position::ShaftPosition};
+#[cfg(feature = "api_cdnet")]
+use crate::cdnet::CdnetPacket;
+use crate::tools::shaft_position::ShaftPosition;
 
 /// A fixed-point PID controller.
 /// note that the time element is omitted. The delta time is very constant in the foc controller
@@ -44,23 +46,28 @@ impl FocPid {
       ready: false,
     }
   }
-  pub fn deserialize(&mut self, message: &mut CdnetPacket) {
-    self.kp = message.fetch_i16f16();
-    self.ki = message.fetch_i16f16();
-    self.kd = message.fetch_i16f16();
-    self.integral_max = message.fetch_i16f16();
-    self.output_max = message.fetch_i16f16();
-    self.integral_max = self.integral_max.clamp(I16F16::ZERO, I16F16::MAX);
-    self.output_max = self.output_max.clamp(I16F16::ZERO, I16F16::ONE);
-    self.output_min = -1 * self.output_max;
-    self.integral_min = -1 * self.integral_max;
-  }
-  pub fn serialize(&self, message: &mut CdnetPacket) {
-    CdnetPacket::add_i16f16(message, self.kp);
-    CdnetPacket::add_i16f16(message, self.ki);
-    CdnetPacket::add_i16f16(message, self.kd);
-    CdnetPacket::add_i16f16(message, self.integral_max);
-    CdnetPacket::add_i16f16(message, self.output_max);
+  cfg_select! {
+    feature = "api_cdnet" => {
+      pub fn deserialize(&mut self, message: &mut CdnetPacket) {
+        self.kp = message.fetch_i16f16();
+        self.ki = message.fetch_i16f16();
+        self.kd = message.fetch_i16f16();
+        self.integral_max = message.fetch_i16f16();
+        self.output_max = message.fetch_i16f16();
+        self.integral_max = self.integral_max.clamp(I16F16::ZERO, I16F16::MAX);
+        self.output_max = self.output_max.clamp(I16F16::ZERO, I16F16::ONE);
+        self.output_min = -1 * self.output_max;
+        self.integral_min = -1 * self.integral_max;
+      }
+      pub fn serialize(&self, message: &mut CdnetPacket) {
+        CdnetPacket::add_i16f16(message, self.kp);
+        CdnetPacket::add_i16f16(message, self.ki);
+        CdnetPacket::add_i16f16(message, self.kd);
+        CdnetPacket::add_i16f16(message, self.integral_max);
+        CdnetPacket::add_i16f16(message, self.output_max);
+      }
+    }
+    _ => {}
   }
 
   pub fn reset_integral(&mut self) {

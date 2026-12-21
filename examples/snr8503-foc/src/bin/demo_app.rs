@@ -32,7 +32,7 @@ mod app {
   use snr8503x_hal::motor::{self, Config, Motor, MotorEvent};
   use snr8503x_hal::serial::{self, Event, Serial, SerialTx};
   use snr8503x_hal::system::{System, SystemDev};
-  use snr8503x_hal::timer::{self, Timer0, Timer1, TimerEvent,TimerClkDiv};
+  use snr8503x_hal::timer::{self, Timer0, Timer1, TimerClkDiv, TimerEvent};
   use snr8503x_hal::watchdog::Watchdog;
 
   #[shared]

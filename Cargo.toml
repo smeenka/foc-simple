@@ -32,4 +32,10 @@ lto = true
 [profile.dev]
 opt-level = "s"
 
+[features]
+api_cdnet = []
+motors_2 = []
+motors_3 = []
+motors_4 = []
+
 

@@ -22,6 +22,7 @@ mod app {
   use foc_simple::foc::foc_simple::FocSimple;
   use foc_simple::foc::FocHallSensor;
   use foc_simple::{FocCommand, FocEvent, COMMAND_QUEUE_LEN, COMMAND_QUEUE_NR, EVENT_QUEUE_LEN, SERIAL_QUEUE_LEN};
+  use foc_simple::FocEventSender;
   use rtic_monotonics::fugit::{Rate, RateExtU32};
 
   use foc_simple::CdnetPacket;
@@ -29,7 +30,7 @@ mod app {
     channel::{Receiver, Sender},
     make_channel,
   };
-  use snr8503_foc::foc_impl::event_sender::EventSender;
+  use snr8503_foc::foc_impl::SerialTxImpl;
   use snr8503_foc::foc_impl::pwm_driver::PwmDriverImpl;
   use snr8503x_hal::gpio::{GpioA, GpioB, Pin, PinMode};
   use snr8503x_hal::hall_sensor::{self, HallConfigBit, HallEvent, HallSensor};
@@ -49,12 +50,12 @@ mod app {
     hall: HallSensor,
     timer0: Timer0,
     timer1: Timer1,
-    sender_rxb: Sender<'static, u8, SERIAL_QUEUE_LEN>,
+    byte_sender: Sender<'static, u8, SERIAL_QUEUE_LEN>,
     serial: Serial,
-    event_sender: EventSender,
+    foc_event_sender: FocEventSender<SerialTxImpl>,
     cdnet_command: CdnetSlaveCommand,
-    receiver0: Receiver<'static, FocCommand, COMMAND_QUEUE_LEN>, // "application" queue
-    sender_ev: Sender<'static, FocEvent, EVENT_QUEUE_LEN>,
+    application_recv: Receiver<'static, FocCommand, COMMAND_QUEUE_LEN>, // "application" queue
+    event_sender: Sender<'static, FocEvent, EVENT_QUEUE_LEN>,
   }
 
   #[init]
@@ -110,18 +111,19 @@ mod app {
     let pwm_driver = PwmDriverImpl::new(motor);
     let foc_pwm = FocPwm::new(pwm_driver, max, 1.0);
 
-    let (sender_rxb, receiver_rxb) = make_channel!(u8, SERIAL_QUEUE_LEN);
 
-    let (sender0, receiver0) = make_channel!(FocCommand, COMMAND_QUEUE_LEN);
-    let (sender1, receiver1) = make_channel!(FocCommand, COMMAND_QUEUE_LEN);
-    let command_queues = [sender0, sender1];
+    let (byte_sender, byte_recv) = make_channel!(u8, SERIAL_QUEUE_LEN);
+    let (application_sender, application_recv) = make_channel!(FocCommand, COMMAND_QUEUE_LEN);
+    let (motor1_sender, motor1_recv) = make_channel!(FocCommand, COMMAND_QUEUE_LEN);
+    let (event_sender, event_recv) = make_channel!(FocEvent, EVENT_QUEUE_LEN);
+ 
+    let command_queues = [application_sender, motor1_sender];
 
-    let (sender_ev, receiver_ev) = make_channel!(FocEvent, EVENT_QUEUE_LEN);
+    let cdnet_command = CdnetSlaveCommand::new(byte_recv, command_queues);
+    let serial_tx_impl = SerialTxImpl::new(tx0);
+    let foc_event_sender = FocEventSender::new(serial_tx_impl, event_recv);
 
-    let cdnet_command = CdnetSlaveCommand::new(receiver_rxb, command_queues);
-    let event_sender = EventSender::new(tx0, 0x20, receiver_ev);
-
-    let mut foc_simple = FocSimple::new(receiver1, sender_ev.clone(), foc_pwm);
+    let mut foc_simple = FocSimple::new(motor1_recv, event_sender.clone(), foc_pwm);
     foc_simple.set_nr_poles(4);
 
     // Schedule the blinking task
@@ -135,13 +137,13 @@ mod app {
         led,
         timer0,
         timer1,
-        sender_rxb,
+        byte_sender,
         serial,
-        event_sender,
+        application_recv,
         cdnet_command,
         hall,
-        sender_ev,
-        receiver0,
+        event_sender,
+        foc_event_sender
       },
     )
   }
@@ -157,10 +159,10 @@ mod app {
     }
   }
 
-  #[task(local = [event_sender], priority = 0)]
+  #[task(local = [foc_event_sender], priority = 0)]
   async fn cdnet_event_task(context: cdnet_event_task::Context) {
     info!("Cdnet event task started");
-    context.local.event_sender.task().await;
+    context.local.foc_event_sender.task().await;
     info!("Cdnet slave event finished");
   }
 
@@ -169,20 +171,20 @@ mod app {
     info!("Cdnet command task started");
     context.local.cdnet_command.task().await;
   }
-
-  #[task(local = [receiver0, sender_ev], priority = 0)]
+  
+  #[task(local = [application_recv, event_sender], priority = 0)]
   async fn receiver0_task(cx: receiver0_task::Context) {
     info!("Receiver0` task started");
     let mut data0 = 0;
     loop {
-      if let Ok(mut packet) = cx.local.receiver0.recv().await {
+      if let Ok(mut packet) = cx.local.application_recv.recv().await {
         info!("Application got command packet");
         match packet.function() {
           1 => {
             info!("Return info packet to host ");
             let mut result = packet.take_packet();
             CdnetPacket::add_message(&mut result, "BLCD Motor controller");
-            _ = cx.local.sender_ev.try_send(result).ok()
+            _ = cx.local.event_sender.try_send(result).ok()
           }
           5 => {
             info!("Receiver motor 1.Got: command:{:?}", packet.function());
@@ -192,7 +194,7 @@ mod app {
               data0 += 1;
               nr_send += 4;
             }
-            _ = cx.local.sender_ev.try_send(packet.take_packet()).ok()
+            _ = cx.local.event_sender.try_send(packet.take_packet()).ok()
           }
           _ => (),
         };
@@ -220,11 +222,11 @@ mod app {
     cx.local.timer1.unpend_all();
   }
   // interrupt driven receive task for serial
-  #[task(binds=UART_IRQn, local=[sender_rxb, serial],  priority = 3)]
+  #[task(binds=UART_IRQn, local=[byte_sender, serial],  priority = 3)]
   fn uart_task(mut cx: uart_task::Context) {
     match cx.local.serial.read_u8() {
       Ok(a) => {
-        cx.local.sender_rxb.try_send(a);
+        cx.local.byte_sender.try_send(a);
       }
       Err(_) => (),
     }

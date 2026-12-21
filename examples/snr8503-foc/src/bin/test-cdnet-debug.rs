@@ -19,9 +19,10 @@ mod app {
   use fixed::types::I16F16;
   use foc_simple::cdnet::{CdnetPacket, CdnetSlaveCommand};
   use foc_simple::{FocCommand, FocEvent, COMMAND_QUEUE_LEN, COMMAND_QUEUE_NR, EVENT_QUEUE_LEN, SERIAL_QUEUE_LEN};
+  use foc_simple::FocEventSender;
   use rtic_monotonics::fugit::{Rate, RateExtU32};
   use rtic_sync::{channel::*, make_channel};
-  use snr8503_foc::foc_impl::event_sender::EventSender;
+  use snr8503_foc::foc_impl::SerialTxImpl;
   use snr8503_pac::hall;
   use snr8503x_hal::gpio::{GpioA, GpioB, Pin, PinMode};
   use snr8503x_hal::hall_sensor::HallEvent;
@@ -37,15 +38,15 @@ mod app {
   struct Local {
     led: Pin,
     serial: Serial,
-    event_sender: EventSender,
+    foc_event_sender: FocEventSender<SerialTxImpl>,
     cdnet_command: CdnetSlaveCommand,
-    receiver0: Receiver<'static, FocCommand, COMMAND_QUEUE_LEN>,
-    receiver1: Receiver<'static, FocCommand, COMMAND_QUEUE_LEN>,
+    application_recv: Receiver<'static, FocCommand, COMMAND_QUEUE_LEN>,
+    motor1_recv: Receiver<'static, FocCommand, COMMAND_QUEUE_LEN>,
     event00: Sender<'static, FocEvent, EVENT_QUEUE_LEN>,
     event01: Sender<'static, FocEvent, EVENT_QUEUE_LEN>,
     event02: Sender<'static, FocEvent, EVENT_QUEUE_LEN>,
     event1: Sender<'static, FocEvent, EVENT_QUEUE_LEN>,
-    sender_rxb: Sender<'static, u8, SERIAL_QUEUE_LEN>,
+    byte_sender: Sender<'static, u8, SERIAL_QUEUE_LEN>,
   }
 
   #[init]
@@ -76,14 +77,16 @@ mod app {
 
     writeln!(&mut tx0, "Starting tewst-cdnet-debug\r").unwrap();
 
-    let (sender_rxb, receiver_rxb) = make_channel!(u8, SERIAL_QUEUE_LEN);
-    let (sender0, receiver0) = make_channel!(FocCommand, COMMAND_QUEUE_LEN);
-    let (sender1, receiver1) = make_channel!(FocCommand, COMMAND_QUEUE_LEN);
-    let (sender_ev, receiver_ev) = make_channel!(FocEvent, EVENT_QUEUE_LEN);
+    let (byte_sender, byte_recv) = make_channel!(u8, SERIAL_QUEUE_LEN);
+    let (application_sender, application_recv) = make_channel!(FocCommand, COMMAND_QUEUE_LEN);
+    let (motor1_sender, motor1_recv) = make_channel!(FocCommand, COMMAND_QUEUE_LEN);
+    let (event_sender, event_recv) = make_channel!(FocEvent, EVENT_QUEUE_LEN);
 
-    let command_queues = [sender0, sender1];
-    let cdnet_command = CdnetSlaveCommand::new(receiver_rxb, command_queues);
-    let event_sender = EventSender::new(tx2, 0x20, receiver_ev);
+    let command_queues = [application_sender, motor1_sender];
+    let cdnet_command = CdnetSlaveCommand::new(byte_recv, command_queues);
+
+    let serial_tx_impl = SerialTxImpl::new(tx2);
+    let foc_event_sender = FocEventSender::new(serial_tx_impl, event_recv);
 
     // Schedule the blinking task
     blink_task::spawn().ok();
@@ -98,19 +101,19 @@ mod app {
       Local {
         led,
         serial,
-        sender_rxb,
-        event_sender,
+        byte_sender,
+        foc_event_sender,
         cdnet_command,
-        receiver0,
-        receiver1,
-        event00: sender_ev.clone(),
-        event01: sender_ev.clone(),
-        event02: sender_ev.clone(),
-        event1: sender_ev.clone(),
+        application_recv,
+        motor1_recv,
+        event00: event_sender.clone(),
+        event01: event_sender.clone(),
+        event02: event_sender.clone(),
+        event1: event_sender,
       },
     )
   }
-  #[task(local = [led ])]
+  #[task(local = [led ], priority = 1)]
   async fn blink_task(mut cx: blink_task::Context) {
     let mut instant = Mono::now();
     loop {
@@ -121,10 +124,10 @@ mod app {
     }
   }
 
-  #[task(local = [event_sender], priority = 1)]
+  #[task(local = [foc_event_sender], priority = 1)]
   async fn cdnet_event_task(context: cdnet_event_task::Context) {
     info!("Cdnet event task started");
-    context.local.event_sender.task().await;
+    context.local.foc_event_sender.task().await;
     info!("Cdnet slave event finished");
   }
   #[task(local = [cdnet_command], priority = 1)]
@@ -167,11 +170,10 @@ mod app {
     let mut sign = I16F16::ONE;
     loop {
       let mut packet = CdnetPacket::graph_packet(0x20, 0, time);
-      CdnetPacket::add_i32(&mut packet, data.to_num());
-      CdnetPacket::add_i16f16(&mut packet, data * I16F16::TAU);
+      CdnetPacket::add_i16(&mut packet, (data * 1000).to_num());
       let mut packet1 = CdnetPacket::graph_packet(0x20, 1, time);
-      CdnetPacket::add_i16f16(&mut packet1, data);
-      CdnetPacket::add_i16f16(&mut packet1, data * I16F16::PI);
+      CdnetPacket::add_i16(&mut packet1, data.to_num());
+      CdnetPacket::add_i32(&mut packet1, (data * 1000).to_num());
       if data > 500 {
         sign = I16F16::NEG_ONE;
       }
@@ -186,12 +188,12 @@ mod app {
     }
   }
 
-  #[task(local = [receiver0, event01 ], priority = 1)]
+  #[task(local = [application_recv, event01 ], priority = 1)]
   async fn receiver0_task(mut cx: receiver0_task::Context) {
     info!("Receiver0` task started");
     let mut data0 = 1;
     loop {
-      if let Ok(mut packet) = cx.local.receiver0.recv().await {
+      if let Ok(mut packet) = cx.local.application_recv.recv().await {
         info!("Receiver for motor0. got command packet");
         match packet.function() {
           1 => {
@@ -216,12 +218,12 @@ mod app {
     }
     info!("Receiver0 task finished");
   }
-  #[task(local = [receiver1, event1], priority = 1)]
+  #[task(local = [motor1_recv, event1], priority = 1)]
   async fn receiver1_task(mut cx: receiver1_task::Context) {
     info!("Receiver1 task started");
     let mut data1 = 0x101;
     loop {
-      if let Ok(mut packet) = cx.local.receiver1.recv().await {
+      if let Ok(mut packet) = cx.local.motor1_recv.recv().await {
         info!("Receiver motor 1.Got: command:{:?}", packet.function());
         let mut nr_send = 0;
         while nr_send < packet.reg_len() {
@@ -236,11 +238,11 @@ mod app {
   }
 
   // interrupt driven receive task for serial
-  #[task(binds=UART_IRQn, local=[sender_rxb, serial],  priority = 2)]
+  #[task(binds=UART_IRQn, local=[byte_sender, serial],  priority = 2)]
   fn uart_task(mut cx: uart_task::Context) {
     match cx.local.serial.read_u8() {
       Ok(a) => {
-        cx.local.sender_rxb.try_send(a);
+        cx.local.byte_sender.try_send(a);
       }
       Err(_) => (),
     }

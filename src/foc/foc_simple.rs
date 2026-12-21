@@ -1,15 +1,17 @@
 use fixed::types::{I6F26, I16F16, I48F16};
 use foc::park_clarke::{ThreePhaseBalancedReferenceFrame, clarke, park};
 
+#[cfg(feature = "api_cdnet")]
+use crate::cdnet::CdnetPacket;
 use crate::foc::ECurrentMode;
 use crate::foc::foc_pwm::FocPwm;
-use crate::{COMMAND_QUEUE_LEN, FocCommand, EVENT_QUEUE_LEN};
+use crate::{COMMAND_QUEUE_LEN, EVENT_QUEUE_LEN, FocCommand};
 use crate::{
-  FocEvent, EFocSimpleError, Result, ShaftPosition,
-  cdnet::CdnetPacket,
+  EFocSimpleError, FocEvent, Result, ShaftPosition,
   foc::{EFocMode, PwmDriver},
   tools::foc_pid::FocPid,
 };
+
 use rtic_sync::channel::{Receiver, Sender};
 
 /// The FocSimple implementation is split in several modules, to make the code more readable
@@ -74,8 +76,12 @@ pub struct FocSimple<D: PwmDriver> {
   pub(crate) monitor_reload: u32,
   pub(crate) monitor_count: i32,
   pub(crate) monitor_tick: u16,
+
+  #[cfg(feature = "api_cdnet")]
   pub(crate) monitor_packet0: Option<CdnetPacket>,
+  #[cfg(feature = "api_cdnet")]
   pub(crate) monitor_packet1: Option<CdnetPacket>,
+  #[cfg(feature = "api_cdnet")]
   pub(crate) monitor_packet2: Option<CdnetPacket>,
 }
 
@@ -152,8 +158,11 @@ where
       monitor_count: 1,
       monitor_reload: 0, // default OFF
       monitor_tick: 0,
+      #[cfg(feature = "api_cdnet")]
       monitor_packet0: None,
+      #[cfg(feature = "api_cdnet")]
       monitor_packet1: None,
+      #[cfg(feature = "api_cdnet")]
       monitor_packet2: None,
     }
   }
@@ -225,7 +234,7 @@ where
   /// Update the state of the foc controller. as fast as possible
   /// In the foc_mode step the voltage_request (voltage_q) is calculated
   /// In the current mode step the voltage_d is calculatated
-  /// Finally in the output stage, voltage_q_ and voltage_d with the sinus and cosinus ot the 
+  /// Finally in the output stage, voltage_q_ and voltage_d with the sinus and cosinus ot the
   /// current electrical angle is send to the pwm_driver output stage
   pub fn update_foc(&mut self) -> Result<()> {
     // First calculate the voltage_request from the foc mode (voltage, angle or torque)

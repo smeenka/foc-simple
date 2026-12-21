@@ -1,20 +1,18 @@
 use fixed::types::{I6F26, I16F16, I32F32};
 
 //use rtt_target::rprintln;
-use crate::{
-  cdnet::CdnetPacket,
-  foc::{ECurrentMode, PwmDriver, foc_simple::FocSimple},
-};
+use crate::foc::{ECurrentMode, PwmDriver, foc_simple::FocSimple};
+
 /// The FocSimple implementation is split in several modules, to make the code more readable
 /// This module contains the function to execute at exact 100 hz:
-/// calculate the velocity from the acceleration, calculate the deltas for the shaft updates 
+/// calculate the velocity from the acceleration, calculate the deltas for the shaft updates
 /// calculate the back_emf_factor, from the raw (unfiltered) velocity
 /// provide the monitoring functions
 impl<D> FocSimple<D>
 where
   D: PwmDriver,
 {
-  /// This function should be called inside a timer interrupt with exact 100hz 
+  /// This function should be called inside a timer interrupt with exact 100hz
   pub fn update_100hz(&mut self) {
     // calculate the actual speed from the acceleration and requested speed
     let req = self.target;
@@ -46,57 +44,65 @@ where
       }
       _ => I16F16::ZERO,
     };
-    // monitor stuff
-    self.monitor_tick += 1;
-    if self.monitor_tick == u16::MAX {
-      self.monitor_tick = 0;
-    }
-    if self.monitor_mask & 0x1 == 1 {
-      if self.monitor_packet0.is_none() {
-        self.monitor_packet0 = Some(CdnetPacket::graph_packet(0x20, 0, self.monitor_tick));
-      }
-      if let Some(mut p) = self.monitor_packet0.take() {
-        let angle = I16F16::from_num(self.shaft_position_act.get_angle()) * 1000;
-        let angle1000: i16 = angle.to_num();
-        p.add_i16(angle1000);
-        if p.idx() >= 30 {
-          // 32 payload bytes and 5 message bytes
-          _ = self.event_queue.try_send(p.take_packet());
+    cfg_select! {
+      feature = "api_cdnet" => {
+        use crate::cdnet::CdnetPacket;
 
-        } else {
-          self.monitor_packet0 = Some(p);
+        // monitor stuff
+        self.monitor_tick += 1;
+        if self.monitor_tick == u16::MAX {
+          self.monitor_tick = 0;
         }
-      }
-    }
-    if self.monitor_mask & 0x2 == 2 {
-      if self.monitor_tick % 10 == 0 {
-        if self.monitor_packet1.is_none() {
-          self.monitor_packet1 = Some(CdnetPacket::graph_packet(0x20, 1, self.monitor_tick));
+        if self.monitor_mask & 0x1 == 1 {
+          if self.monitor_packet0.is_none() {
+            self.monitor_packet0 = Some(CdnetPacket::graph_packet(0x20, 0, self.monitor_tick));
+          }
+          if let Some(mut p) = self.monitor_packet0.take() {
+            let angle = I16F16::from_num(self.shaft_position_act.get_angle()) * 1000;
+            let angle1000: i16 = angle.to_num();
+            p.add_i16(angle1000);
+            if p.idx() >= 30 {
+              // 32 payload bytes and 5 message bytes
+              _ = self.event_queue.try_send(p.take_packet());
+            } else {
+              self.monitor_packet0 = Some(p);
+            }
+          }
         }
-        if let Some(mut p) = self.monitor_packet1.take() {
-          let vel100 = self.velocity * 100;
-          let vel100: i16 = vel100.to_num();
-          p.add_i16(vel100);
-          p.add_i32(self.get_position_act().get_rotations());
-          _ = self.event_queue.try_send(p.take_packet());
+        if self.monitor_mask & 0x2 == 2 {
+          if self.monitor_tick % 10 == 0 {
+            if self.monitor_packet1.is_none() {
+              self.monitor_packet1 = Some(CdnetPacket::graph_packet(0x20, 1, self.monitor_tick));
+            }
+            if let Some(mut p) = self.monitor_packet1.take() {
+              let vel100 = self.velocity * 100;
+              let vel100: i16 = vel100.to_num();
+              p.add_i16(vel100);
+              p.add_i32(self.get_position_act().get_rotations());
+              _ = self.event_queue.try_send(p.take_packet());
+            }
+          } // every 100 ms
+        } //monitor enabled
+        if self.monitor_mask & 0x4 == 4 {
+          if self.monitor_packet2.is_none() {
+            self.monitor_packet2 = Some(CdnetPacket::graph_packet(0x20, 2, self.monitor_tick));
+          }
+          if let Some(mut p) = self.monitor_packet2.take() {
+            let volt_q_mv: i16 = (self.voltage_request * 1000).to_num();
+            let volt_d_mv: i16 = (self.voltage_d * 1000).to_num();
+            p.add_i16(volt_q_mv);
+            p.add_i16(volt_d_mv);
+            if p.idx() >= 30 {
+              // 32 payload bytes and 5 message bytes
+              _ = self.event_queue.try_send(p.take_packet());
+            } else {
+              self.monitor_packet2 = Some(p);
+            }
+          }
         }
-      } // every 100 ms
-    } //monitor enabled
-    if self.monitor_mask & 0x4 == 4 {
-      if self.monitor_packet2.is_none() {
-        self.monitor_packet2 = Some(CdnetPacket::graph_packet(0x20, 2, self.monitor_tick));
-      }
-      if let Some(mut p) = self.monitor_packet2.take() {
-        let volt_q_mv: i16 = (self.voltage_request * 1000).to_num();
-        let volt_d_mv: i16 = (self.voltage_d * 1000).to_num();
-        p.add_i16(volt_q_mv);
-        p.add_i16(volt_d_mv);
-        if p.idx() >= 30 {
-          // 32 payload bytes and 5 message bytes
-          _ = self.event_queue.try_send(p.take_packet());
-        } else {
-          self.monitor_packet2 = Some(p);
-        }
+      } // end of conditional code for feature api_cdnet
+      _ => {
+        // default gui interface is the simple foc web controller
       }
     }
   }
