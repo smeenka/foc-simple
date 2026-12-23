@@ -1,4 +1,3 @@
-use defmt::info;
 use fixed::types::I16F16;
 
 #[cfg(feature = "api_cdnet")]
@@ -81,7 +80,6 @@ impl FocPid {
       }
 
       pub fn pid_param(&mut self, param: EPidParameter, do_set: bool) -> EPidParameter {
-        info!("Set pid param {}  xx", do_set);
         match param {
           EPidParameter::P(p) =>{
             if do_set { self.kp = p  }

@@ -5,7 +5,8 @@
 
 use core::fmt::Write;
 use defmt::info;
-use panic_rtt_target as _;
+use defmt_rtt as _; // wires up RTT as the transport for defmt
+use panic_halt as _;
 use rtic::app;
 use rtic_monotonics::systick::prelude::*;
 use stm32f1xx_hal::gpio::Pin;

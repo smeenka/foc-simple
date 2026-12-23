@@ -84,7 +84,7 @@ impl FocCommandLine {
     match core::str::from_utf8(line) {
       Ok(linestr) => {
         if self.verbose & 2 == 2 {
-          info!("Line:{:?}", linestr);
+          info!("Line:{}", linestr);
         }
         match linestr.len() {
           1 => match &linestr[0..1] {
@@ -95,7 +95,7 @@ impl FocCommandLine {
           }
           _ =>  {
             if let Err(_e) = self.parse_line(linestr) {
-              info!("Error in line: {}",linestr);
+              info!("Error in line: {}", linestr);
             }
           } 
         }

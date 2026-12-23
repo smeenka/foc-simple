@@ -3,11 +3,12 @@
 #![no_main]
 #![no_std]
 
+use defmt::info;
+use defmt_rtt as _; // wires up RTT as the transport for defmt
 use fixed::types::{I16F16, I6F26};
-use panic_rtt_target as _;
+use panic_halt as _;
 use rtic::app;
 use rtic_monotonics::systick::prelude::*;
-use rtt_target::{rprint, rprintln, rtt_init_default};
 use stm32f1xx_hal::gpio::Pin;
 use stm32f1xx_hal::pac::EXTI;
 use stm32f1xx_hal::pac::{TIM1, TIM2, TIM3, TIM4, TIM6};
@@ -23,7 +24,6 @@ mod app {
   use foc_simple::foc::foc_pwm::FocPwm;
   use foc_simple::foc::foc_simple::FocSimple;
   use foc_simple::foc::EModulation;
-  use foc_simple::SensorAngle;
   use rtic_monotonics::fugit::{Instant, Rate, RateExtU32};
   use rtic_sync::{channel::*, make_channel};
   use stm32f1::Periph;
@@ -76,9 +76,7 @@ mod app {
     // Initialize Mono interrupt & clocks
     Mono::start(cx.core.SYST, 36_000_000);
 
-    let channels = rtt_init_default!();
-    rtt_target::set_print_channel(channels.up.0);
-    rprintln!("Test command shell with 2 foc motors loaded");
+    info!("Test command shell with 2 foc motors loaded");
 
     let mut gpioa = cx.device.GPIOA.split(&mut rcc);
     let mut gpiob = cx.device.GPIOB.split(&mut rcc);
@@ -137,7 +135,7 @@ mod app {
 
     // Enable clock on each of the channels
     let max = channels3.0.get_max_duty();
-    rprintln!("Max duty:{}", max);
+    info!("Max duty:{}", max);
     let pwm_driver_l = LeftDriverImpl::new(channels3.2, channels3.1, channels3.0);
     let pwm_l = FocPwm::new(pwm_driver_l, max, 0.4);
 
@@ -219,15 +217,11 @@ mod app {
       let measured_angle_r = cx.local.sensor_r.get_angle().unwrap();
       let d_l = measured_angle_l - angle_16;
       let d_r = measured_angle_r - angle_16;
-      rprintln!(
+      info!(
         ",angle:,{}, \tleft: meas:,{}, \td:,{},  \t\tright: meas:,{}, \td:,{} ",
-        angle,
-        measured_angle_l,
-        d_l,
-        measured_angle_r,
-        d_r
+        angle, measured_angle_l, d_l, measured_angle_r, d_r
       );
-      //rprintln!("a:,angle");
+      //info!("a:,angle");
       *counter = 0;
     } else {
       *counter += 1;

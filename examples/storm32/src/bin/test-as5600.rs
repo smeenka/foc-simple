@@ -3,10 +3,11 @@
 #![no_main]
 #![no_std]
 
-use panic_rtt_target as _;
+use defmt::info;
+use defmt_rtt as _; // wires up RTT as the transport for defmt
+use panic_halt as _;
 use rtic::app;
 use rtic_monotonics::systick::prelude::*;
-use rtt_target::{rprint, rprintln, rtt_init_default};
 use stm32f1xx_hal::gpio::Pin;
 use stm32f1xx_hal::pac::EXTI;
 use stm32f1xx_hal::pac::{TIM1, TIM2, TIM3, TIM4};
@@ -21,7 +22,6 @@ mod app {
   use fixed::types::I16F16;
   use foc_simple::foc::foc_simple::FocSimple;
   use foc_simple::foc::{EFocMode, EModulation};
-  use foc_simple::SensorAngle;
   use rtic_monotonics::fugit::{Instant, Rate, RateExtU32};
   use stm32f1::Periph;
   use stm32f1xx_hal::gpio::{PA15, PB10, PB12, PB14};
@@ -69,9 +69,7 @@ mod app {
     // Initialize Mono interrupt & clocks
     Mono::start(cx.core.SYST, 36_000_000);
 
-    let channels = rtt_init_default!();
-    rtt_target::set_print_channel(channels.up.0);
-    rprintln!("Test as5600 angle sensors for both wheels");
+    info!("Test as5600 angle sensors for both wheels");
 
     let mut gpioa = cx.device.GPIOA.split(&mut rcc);
     let mut gpiob = cx.device.GPIOB.split(&mut rcc);
@@ -160,7 +158,7 @@ mod app {
       *counter = 0;
       if let Ok(la) = left_angle {
         if let Ok(ra) = right_angle {
-          rprintln!("l:{:?} \t r:{:?}", la, ra);
+          info!("l:{:?} \t r:{:?}", la, ra);
         }
       }
     } else {

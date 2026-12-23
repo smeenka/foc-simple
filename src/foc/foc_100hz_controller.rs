@@ -1,8 +1,11 @@
 use fixed::types::{I6F26, I16F16, I32F32};
-use heapless::Vec;
 
-//use rtt_target::rprintln;
-use crate::{EFocCommand, EFocMonitor, foc::{ECurrentMode, PwmDriver, foc_simple::FocSimple}};
+use crate::{foc::{ECurrentMode, PwmDriver, foc_simple::FocSimple}};
+
+#[cfg(not(feature = "api_cdnet"))]
+use crate::{EFocCommand, EFocMonitor};
+#[cfg(not(feature = "api_cdnet"))]
+use heapless::Vec;
 
 /// The FocSimple implementation is split in several modules, to make the code more readable
 /// This module contains the function to execute at exact 100 hz:
