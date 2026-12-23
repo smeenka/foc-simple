@@ -1,8 +1,9 @@
 use crate::{
-  COMMAND_QUEUE_LEN, COMMAND_QUEUE_NR, EFocLimit, EFocMonitor, EFocSimpleError, EPid, EPidParameter, EVENT_QUEUE_LEN,
-  FocEvent, FocMotorEvent, Result, SERIAL_QUEUE_LEN,
+  COMMAND_QUEUE_LEN, COMMAND_QUEUE_NR, EFocLimit, EFocMonitor, EFocSimpleError, EPid, EPidParameter,
+  Result, SERIAL_QUEUE_LEN,
 };
 use defmt::info;
+use core::str::FromStr;
 use fixed::types::I16F16;
 use rtic_sync::channel::{Receiver, Sender};
 
@@ -11,7 +12,7 @@ use crate::{
   foc::{CalParams, ECurrentMode, EFocMode, EModulation},
 };
 
-const MAX_MOTOR_NR: usize = COMMAND_QUEUE_NR - 1;
+const MAX_MOTOR_NR: usize = COMMAND_QUEUE_NR;
 
 #[derive(Clone, Debug, Copy, PartialEq)]
 #[repr(usize)]
@@ -24,12 +25,11 @@ enum EFocModeLocal {
   Torque,
 }
 
-// for spec  see https://docs.simplefoc.com/commander_motor
+// for API description see https://docs.simplefoc.com/commander_motor
 pub struct FocCommandLine {
   // user request
   byte_recv: Receiver<'static, u8, SERIAL_QUEUE_LEN>,
   senders: [Sender<'static, EFocCommand, COMMAND_QUEUE_LEN>; MAX_MOTOR_NR],
-  event_sender: Sender<'static, FocEvent, EVENT_QUEUE_LEN>, // only used to handle the ? command
   foc_mode: EFocModeLocal,
   param_c: Option<CalParams>,
   verbose: u32,
@@ -38,13 +38,11 @@ pub struct FocCommandLine {
 impl FocCommandLine {
   pub fn new(
     byte_recv: Receiver<'static, u8, SERIAL_QUEUE_LEN>,
-    senders: [Sender<'static, EFocCommand, COMMAND_QUEUE_LEN>; MAX_MOTOR_NR],
-    event_sender: Sender<'static, FocEvent, EVENT_QUEUE_LEN>,
+    senders: [Sender<'static, EFocCommand, COMMAND_QUEUE_LEN>; MAX_MOTOR_NR]
   ) -> Self {
     FocCommandLine {
       byte_recv,
       senders,
-      event_sender,
       foc_mode: EFocModeLocal::Idle,
       param_c: None,
       verbose: 0,
@@ -55,7 +53,7 @@ impl FocCommandLine {
   pub async fn task(&mut self) {
     info!("Starting FocCommandLine\r\n");
     info!("See https://docs.simplefoc.com/commander_motor for the motor commands");
-    let mut line = [0_u8; 128];
+    let mut line = [0_u8; 64];
     let mut line_idx = 0;
     loop {
       match self.byte_recv.recv().await {
@@ -64,15 +62,11 @@ impl FocCommandLine {
           10 | 13 => {
             // skip CR or LF if on position 0. Thats the way to handle CRLF or LFCR
             if line_idx > 0 {
-              if self.verbose & 2 == 2 {
-                info!("Line:{:?}", &line[0..line_idx]);
+              self.handle_line(&line[0..line_idx]); 
+              line_idx = 0;
+              for i in 0..line.len() {
+                line[i] = 0x20; // space
               }
-              if let Err(_e) = self.handle_line(&line[0..line_idx]) {
-                if self.verbose & 1 == 1 {
-                  info!("Error:  line:{:?}", &line[0..line_idx]);
-                }
-              };
-              line_idx = 0
             }
           }
           _ => {
@@ -86,35 +80,37 @@ impl FocCommandLine {
     }
   }
 
-  fn handle_line(&mut self, line: &[u8]) -> Result<()> {
+  fn handle_line(&mut self, line: &[u8]) {
     match core::str::from_utf8(line) {
       Ok(linestr) => {
-        //info!("Line:{:?}", linestr);
-        match &linestr[0..1] {
-          "?" => {
-            self.event_sender.try_send(FocMotorEvent {
-              motor_nr: 0,
-              event: EFocCommand::MotorInfo,
-            });
-            return Ok(());
-          }
-          _ => (),
+        if self.verbose & 2 == 2 {
+          info!("Line:{:?}", linestr);
         }
-        if linestr.len() > 1 {
-          self.parse_line(linestr)
-        } else {
-          Err(EFocSimpleError::SerialError)
+        match linestr.len() {
+          1 => match &linestr[0..1] {
+            "?" => {
+              self.senders[0].try_send(EFocCommand::MotorInfo).ok();
+            }
+            _ => info!("Unknown command ")
+          }
+          _ =>  {
+            if let Err(_e) = self.parse_line(linestr) {
+              info!("Error in line: {}",linestr);
+            }
+          } 
         }
       }
-      Err(_) => Err(EFocSimpleError::SerialError),
+      Err(_e) => info!("Unable to parse serial line")
     }
   }
 
   fn parse_line(&mut self, m: &str) -> Result<()> {
-    let motor_nr = match &m[0..1] {
-      "0" => 0,
-      "1" => 1,
-      _ => return Err(EFocSimpleError::MotorNrError),
+    let motor_nr = match usize::from_str(&m[0..1]) {
+      Ok(m) => m,
+      Err(_e) => return Err(EFocSimpleError::MotorNrError)
+    };
+    if motor_nr >= MAX_MOTOR_NR {
+      return Err(EFocSimpleError::MotorNrError)
     };
     let command = match &m[1..2] {
       "Q" | "D" | "V" | "A" => self.handle_pid_param(m),
@@ -185,7 +181,6 @@ impl FocCommandLine {
       "A" => EFocLimit::Acceleration(value),
       _ => return Err(EFocSimpleError::NotImplementedYet),
     };
-    //info!("Limit: {:?}", &limit);
     Ok(EFocCommand::Limit(limit, m.len() > 3))
   }
   fn handle_modulation(&mut self, m: &str) -> Result<EFocCommand> {
@@ -196,7 +191,7 @@ impl FocCommandLine {
       "T0" => EModulation::Sinusoidal,
       "T1" => EModulation::Trapezoidal,
       "T2" => EModulation::SpaceVector,
-      // "T3" => EModulation::Square, causes the motor to behave bad
+      //"T3" => EModulation::Square, causes the motor to behave bad
       _ => return Err(EFocSimpleError::NotImplementedYet),
     };
     Ok(EFocCommand::Modulation(modul))
@@ -260,7 +255,12 @@ impl FocCommandLine {
   }
 
   fn handle_motion_mode(&mut self, m: &str) -> Result<EFocCommand> {
+    let mut change = true;
     let mode = match m.len() {
+      2 => {
+        change = false;
+        EFocMode::Idle
+      }
       3 => {
         // setter case
         match &m[2..3] {
@@ -275,11 +275,16 @@ impl FocCommandLine {
       }
       _ => return Err(EFocSimpleError::SerialParseError),
     };
-    Ok(EFocCommand::MotionControl(mode, true))
+    Ok(EFocCommand::MotionControl(mode, change))
   }
 
   fn handle_current_mode(&mut self, m: &str) -> Result<EFocCommand> {
+    let mut change = true;
     let mode = match m.len() {
+      2 => {
+        change = false;
+        ECurrentMode::None
+      }
       3 => {
         // setter case
         match &m[2..3] {
@@ -291,7 +296,7 @@ impl FocCommandLine {
       }
       _ => return Err(EFocSimpleError::SerialParseError),
     };
-    Ok(EFocCommand::CurrentControl(mode, true))
+    Ok(EFocCommand::CurrentControl(mode, change))
   }
 
   fn handle_init_foc(&mut self, m: &str) -> Result<EFocCommand> {

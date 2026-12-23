@@ -160,15 +160,6 @@ checksum = "460fbee9c2c2f33933d720630a6a0bac33ba7053db5344fac858d4b8952d77d5"
 
 [[package]]
 name = "defmt"
-version = "0.3.101"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4deef977660e373c458df605a913d4ab121db0ccd18d1ad6976dff7d37cddb53"
-dependencies = [
- "defmt 1.2.0",
-]
-
-[[package]]
-name = "defmt"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e4a0795ac740cb54d7b3775c9c17345f6aaecf884c01733b39d6017738e0e3e1"
@@ -205,7 +196,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "214e79c85b13a733762150567c988c580cbf1ecdc07805a0478fe8ca2c8380c7"
 dependencies = [
  "critical-section",
- "defmt 1.2.0",
+ "defmt",
 ]
 
 [[package]]
@@ -291,7 +282,7 @@ dependencies = [
  "cordic",
  "cortex-m",
  "cortex-m-rt",
- "defmt 1.2.0",
+ "defmt",
  "defmt-rtt",
  "embedded-hal 1.0.0",
  "fixed",
@@ -332,7 +323,7 @@ version = "0.2.1"
 dependencies = [
  "cordic",
  "crc16",
- "defmt 1.2.0",
+ "defmt",
  "embedded-hal 1.0.0",
  "fixed",
  "foc",
@@ -541,27 +532,12 @@ name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
-dependencies = [
- "critical-section",
- "portable-atomic",
-]
 
 [[package]]
 name = "panic-halt"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a513e167849a384b7f9b746e517604398518590a9142f4846a32e3c2a4de7b11"
-
-[[package]]
-name = "panic-rtt-target"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9a8116ffce1f89818647b84fba66d16cfdf3c0bee3c9320e606588d3e7415ce7"
-dependencies = [
- "critical-section",
- "portable-atomic",
- "rtt-target",
-]
 
 [[package]]
 name = "pin-project-lite"
@@ -704,20 +680,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rtt-target"
-version = "0.6.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7afed1f4302eeba88c601636cf2c554c45e1cbb464bab44c6012bab0e71473c"
-dependencies = [
- "critical-section",
- "defmt 0.3.101",
- "log",
- "once_cell",
- "portable-atomic",
- "ufmt-write",
-]
-
-[[package]]
 name = "rustc_version"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -769,7 +731,7 @@ dependencies = [
  "cordic",
  "cortex-m",
  "cortex-m-rt",
- "defmt 1.2.0",
+ "defmt",
  "defmt-rtt",
  "embedded-hal 1.0.0",
  "fixed",
@@ -870,18 +832,18 @@ dependencies = [
  "cordic",
  "cortex-m",
  "cortex-m-rt",
- "defmt 1.2.0",
+ "defmt",
+ "defmt-rtt",
  "embedded-hal 1.0.0",
  "fixed",
  "foc",
  "foc-simple",
  "heapless",
  "log",
- "panic-rtt-target",
+ "panic-halt",
  "rtic",
  "rtic-monotonics",
  "rtic-sync",
- "rtt-target",
  "stm32f1",
  "stm32f1xx-hal",
 ]
@@ -991,12 +953,6 @@ name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
-
-[[package]]
-name = "ufmt-write"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e87a2ed6b42ec5e28cc3b94c09982969e9227600b2e3dcbc1db927a84c06bd69"
 
 [[package]]
 name = "unicode-ident"

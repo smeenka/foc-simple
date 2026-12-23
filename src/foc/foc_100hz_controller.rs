@@ -1,7 +1,8 @@
 use fixed::types::{I6F26, I16F16, I32F32};
+use heapless::Vec;
 
 //use rtt_target::rprintln;
-use crate::foc::{ECurrentMode, PwmDriver, foc_simple::FocSimple};
+use crate::{EFocCommand, EFocMonitor, foc::{ECurrentMode, PwmDriver, foc_simple::FocSimple}};
 
 /// The FocSimple implementation is split in several modules, to make the code more readable
 /// This module contains the function to execute at exact 100 hz:
@@ -102,7 +103,31 @@ where
         }
       } // end of conditional code for feature api_cdnet
       _ => {
-        // default gui interface is the simple foc web controller
+        // (default) textual interface for monitoring
+        if self.monitor_reload > 0 {  
+          self.monitor_count -= 1;
+          if self.monitor_count <= 0 {
+            // reload monitor counter
+            self.monitor_count = self.monitor_reload as i32;
+            let mut result = Vec::new();
+            for i in 0..7 {
+              if self.monitor_set[i] {
+                _ = result.push(
+                  match i {
+                  0 => self.target,
+                  1 => self.voltage_request,
+                  2 => self.voltage_d,
+                  3 => self.current_u,
+                  4 => self.current_v,
+                  5 => self.velocity,
+                  6 => I16F16::from_num(self.shaft_position_act.angle),
+                  _ => I16F16::ZERO
+                });
+              } 
+            }
+            _ = self.event_queue.try_send((self.motor_nr, EFocCommand::Monitor(EFocMonitor::Sample(result), false)));
+          }
+        } // end of textual monitor implementation
       }
     }
   }

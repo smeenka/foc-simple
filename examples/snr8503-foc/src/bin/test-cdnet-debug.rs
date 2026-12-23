@@ -18,8 +18,8 @@ mod app {
   use super::*;
   use fixed::types::I16F16;
   use foc_simple::cdnet::{CdnetPacket, CdnetSlaveCommand};
-  use foc_simple::{FocCommand, FocEvent, COMMAND_QUEUE_LEN, COMMAND_QUEUE_NR, EVENT_QUEUE_LEN, SERIAL_QUEUE_LEN};
   use foc_simple::FocEventSender;
+  use foc_simple::{FocCommand, FocEvent, COMMAND_QUEUE_LEN, COMMAND_QUEUE_NR, EVENT_QUEUE_LEN, SERIAL_QUEUE_LEN};
   use rtic_monotonics::fugit::{Rate, RateExtU32};
   use rtic_sync::{channel::*, make_channel};
   use snr8503_foc::foc_impl::SerialTxImpl;

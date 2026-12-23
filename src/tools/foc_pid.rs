@@ -1,7 +1,12 @@
+use defmt::info;
 use fixed::types::I16F16;
 
 #[cfg(feature = "api_cdnet")]
 use crate::cdnet::CdnetPacket;
+
+#[cfg(not(feature = "api_cdnet"))]
+use crate::EPidParameter;
+
 use crate::tools::shaft_position::ShaftPosition;
 
 /// A fixed-point PID controller.
@@ -67,7 +72,41 @@ impl FocPid {
         CdnetPacket::add_i16f16(message, self.output_max);
       }
     }
-    _ => {}
+    _ => {
+      // implementation for textual api
+
+      pub fn set_integral_max(&mut self, max:I16F16) {
+        self.integral_max = max.clamp(I16F16::ZERO, I16F16::MAX);
+        self.integral_min = -1 * self.integral_max;
+      }
+
+      pub fn pid_param(&mut self, param: EPidParameter, do_set: bool) -> EPidParameter {
+        info!("Set pid param {}  xx", do_set);
+        match param {
+          EPidParameter::P(p) =>{
+            if do_set { self.kp = p  }
+            EPidParameter::P(self.kp)
+          }
+          EPidParameter::I(i) =>{
+            if  do_set { self.ki = i }
+            EPidParameter::I(self.ki)
+          }
+          EPidParameter::D(d) =>{
+            if do_set { self.kd = d }
+            EPidParameter::D(self.kd)
+          }
+          EPidParameter::Limit(d) =>{
+            if do_set { self.output_max = d }
+            EPidParameter::Limit(self.output_max)
+          }
+          EPidParameter::Ramp(d) =>{
+            if do_set { self.integral_max = d }
+            EPidParameter::Ramp(self.integral_max)
+          }
+        }
+      }      
+
+    }
   }
 
   pub fn reset_integral(&mut self) {

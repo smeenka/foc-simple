@@ -3,9 +3,9 @@
 #![no_main]
 #![no_std]
 
+use core::fmt::Write;
 use defmt::info;
 use panic_rtt_target as _;
-use core::fmt::Write;
 use rtic::app;
 use rtic_monotonics::systick::prelude::*;
 use stm32f1xx_hal::gpio::Pin;
@@ -17,13 +17,13 @@ systick_monotonic!(Mono, 1000);
 #[app(device = stm32f1xx_hal::pac, peripherals = true, dispatchers = [SPI1])]
 mod app {
   use rtic_monotonics::fugit::{Rate, RateExtU32};
-  use stm32f1xx_hal::pac::{UART4};
+  use stm32f1xx_hal::pac::UART4;
   use stm32f1xx_hal::{
     afio::AfioExt,
     flash::FlashExt,
-    gpio::{Edge, ExtiPin, GpioExt, Input, Output, PullUp, PushPull, PA0, PA10, PA2, PA4, PB2, PC13, PB12},
+    gpio::{Edge, ExtiPin, GpioExt, Input, Output, PullUp, PushPull, PA0, PA10, PA2, PA4, PB12, PB2, PC13},
     rcc::{self, Clocks, RccExt},
-    serial::{Config, Rx, Serial, Tx, SerialExt},
+    serial::{Config, Rx, Serial, SerialExt, Tx},
     time::{Bps, KiloHertz},
     timer::{Tim2NoRemap, Timer},
   };
@@ -66,12 +66,10 @@ mod app {
     // disable jtag
     //t (_pa15, _pb3, _pb4) = afio.mapr.disable_jtag(gpioa.pa15, gpiob.pb3, gpiob.pb4);
 
-    // Set up the usart device 1 (with the bluetooth HC08 connected).
+    // Set up the uart at 3pins connector jp6
     let pin_tx = gpioc.pc10.into_alternate_push_pull(&mut gpioc.crh);
     let pin_rx = gpioc.pc11;
 
-
-    
     let serial = cx
       .device
       .UART4

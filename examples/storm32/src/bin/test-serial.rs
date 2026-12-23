@@ -3,9 +3,9 @@
 #![no_main]
 #![no_std]
 
+use core::fmt::Write;
 use defmt::info;
 use panic_rtt_target as _;
-use core::fmt::Write;
 use rtic::app;
 use rtic_monotonics::systick::prelude::*;
 use stm32f1xx_hal::gpio::Pin;
@@ -21,9 +21,9 @@ mod app {
   use stm32f1xx_hal::{
     afio::AfioExt,
     flash::FlashExt,
-    gpio::{Edge, ExtiPin, GpioExt, Input, Output, PullUp, PushPull, PA0, PA10, PA2, PA4, PB2, PC13, PB12},
+    gpio::{Edge, ExtiPin, GpioExt, Input, Output, PullUp, PushPull, PA0, PA10, PA2, PA4, PB12, PB2, PC13},
     rcc::{self, Clocks, RccExt},
-    serial::{Config, Rx, Serial, Tx, SerialExt},
+    serial::{Config, Rx, Serial, SerialExt, Tx},
     time::{Bps, KiloHertz},
     timer::{Tim2NoRemap, Timer},
   };

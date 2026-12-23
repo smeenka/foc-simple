@@ -55,11 +55,11 @@ where
       }
       _ => {
         // implementation for textual ap for foc_simple web ui
-        let motor_nr = event.motor_nr;
+        let (motor_nr, motor_event) = event;
         let mut msg: String<100> = String::new();
-        match event.event {
+        match motor_event {
           EFocCommand::MotorInfo => {
-            _ = core::write!(&mut msg, "?0: motor 0\r\n?1: motor 1\r\n");
+            _ = core::write!(&mut msg, "1: motor 1\r\n2: motor 2\r\n");
           }
           EFocCommand::Pid(p, _) => {
             let (param, pid_id) = match p {

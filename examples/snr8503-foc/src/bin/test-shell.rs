@@ -21,8 +21,8 @@ mod app {
   use foc_simple::foc::foc_pwm::FocPwm;
   use foc_simple::foc::foc_simple::FocSimple;
   use foc_simple::foc::FocHallSensor;
-  use foc_simple::{FocCommand, FocEvent, COMMAND_QUEUE_LEN, COMMAND_QUEUE_NR, EVENT_QUEUE_LEN, SERIAL_QUEUE_LEN};
   use foc_simple::FocEventSender;
+  use foc_simple::{FocCommand, FocEvent, COMMAND_QUEUE_LEN, COMMAND_QUEUE_NR, EVENT_QUEUE_LEN, SERIAL_QUEUE_LEN};
   use rtic_monotonics::fugit::{Rate, RateExtU32};
 
   use foc_simple::CdnetPacket;
@@ -30,14 +30,14 @@ mod app {
     channel::{Receiver, Sender},
     make_channel,
   };
-  use snr8503_foc::foc_impl::SerialTxImpl;
   use snr8503_foc::foc_impl::pwm_driver::PwmDriverImpl;
+  use snr8503_foc::foc_impl::SerialTxImpl;
   use snr8503x_hal::gpio::{GpioA, GpioB, Pin, PinMode};
   use snr8503x_hal::hall_sensor::{self, HallConfigBit, HallEvent, HallSensor};
   use snr8503x_hal::motor::{self, Config, Motor, MotorEvent};
   use snr8503x_hal::serial::{self, Event, Serial, SerialTx};
   use snr8503x_hal::system::{System, SystemDev};
-  use snr8503x_hal::timer::{self, Timer0, Timer1, TimerEvent, TimerClkDiv};
+  use snr8503x_hal::timer::{self, Timer0, Timer1, TimerClkDiv, TimerEvent};
   use snr8503x_hal::watchdog::Watchdog;
   #[shared]
   struct Shared {
@@ -111,12 +111,11 @@ mod app {
     let pwm_driver = PwmDriverImpl::new(motor);
     let foc_pwm = FocPwm::new(pwm_driver, max, 1.0);
 
-
     let (byte_sender, byte_recv) = make_channel!(u8, SERIAL_QUEUE_LEN);
     let (application_sender, application_recv) = make_channel!(FocCommand, COMMAND_QUEUE_LEN);
     let (motor1_sender, motor1_recv) = make_channel!(FocCommand, COMMAND_QUEUE_LEN);
     let (event_sender, event_recv) = make_channel!(FocEvent, EVENT_QUEUE_LEN);
- 
+
     let command_queues = [application_sender, motor1_sender];
 
     let cdnet_command = CdnetSlaveCommand::new(byte_recv, command_queues);
@@ -143,7 +142,7 @@ mod app {
         cdnet_command,
         hall,
         event_sender,
-        foc_event_sender
+        foc_event_sender,
       },
     )
   }
@@ -171,7 +170,7 @@ mod app {
     info!("Cdnet command task started");
     context.local.cdnet_command.task().await;
   }
-  
+
   #[task(local = [application_recv, event_sender], priority = 0)]
   async fn receiver0_task(cx: receiver0_task::Context) {
     info!("Receiver0` task started");

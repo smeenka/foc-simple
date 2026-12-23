@@ -1,5 +1,15 @@
 pub mod foc_100hz_controller;
-pub mod foc_command;
+
+cfg_select! {
+  feature = "api_cdnet" => {
+    pub mod foc_command_binary;
+  }
+  _ => {
+    // default gui interface is the simple foc web controller
+    pub mod foc_command_textual;
+  }
+}
+
 pub mod foc_hall_sensor;
 pub mod foc_pwm;
 pub mod foc_simple;

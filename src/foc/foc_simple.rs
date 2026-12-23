@@ -22,10 +22,10 @@ use rtic_sync::channel::{Receiver, Sender};
 /// is guarded by RTIC.
 /// If one does not want to use RTIC for whatever reason, one has to provide a mechanisme for concurrent access.
 pub struct FocSimple<D: PwmDriver> {
+  pub(crate) motor_nr: usize,
   // user control
   pub(crate) command_queue: Receiver<'static, FocCommand, COMMAND_QUEUE_LEN>,
   pub(crate) event_queue: Sender<'static, FocEvent, EVENT_QUEUE_LEN>,
-
   // internal state for the velocity controller
   pub(crate) speed_acc: I16F16, // in rad/100 ms
   pub(crate) speed_act: I16F16,
@@ -83,6 +83,7 @@ pub struct FocSimple<D: PwmDriver> {
   pub(crate) monitor_packet1: Option<CdnetPacket>,
   #[cfg(feature = "api_cdnet")]
   pub(crate) monitor_packet2: Option<CdnetPacket>,
+  pub(crate) monitor_set: [bool;7]
 }
 
 #[derive(Debug)]
@@ -104,6 +105,7 @@ where
     foc_pwm: FocPwm<D>,
   ) -> FocSimple<D> {
     FocSimple {
+      motor_nr: 1,
       command_queue,
       event_queue,
 
@@ -164,7 +166,12 @@ where
       monitor_packet1: None,
       #[cfg(feature = "api_cdnet")]
       monitor_packet2: None,
+      monitor_set: [false;7],
     }
+  }
+
+  pub fn set_motor_nr (&mut self, nr:usize) {
+    self.motor_nr = nr
   }
 
   /// Set the target value
