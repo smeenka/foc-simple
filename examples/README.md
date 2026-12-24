@@ -74,7 +74,10 @@ Copy the memory.x file from the folder examples/snr8503-foc to the parent folder
 To build an run an example in the src/bin folder one has to:
 * connect the board with a pico-probe
 * step into one the example dirs examples/snr8503-foc
-* BINARY=<binary> make flash
+* BINARY=**your_binary** make flash
+
+Note that the feature flag api_net is present in the cargo.toml.
+Only the binary api can be flashed to the chip, as the internal flash is not big enough for the textual api.
 
 
 ## Available tests
@@ -89,8 +92,6 @@ test-cdnet-debug|Test the cdnet command line interface, with no FOC configured, 
 |test-shell|Test the foc library with the command line user interface|Full operation of foc motors via the serial command line interface|
 
 # CdNet-gui
-
-The command line interface in this version of foc-simple is replaced with a binary version. The motors cannot be controlled manually for a command shell anymore, without extra tooling.
 
 The commandline is based on the cdbus interface. More information you find in :https://github.com/dukelec/cdbus_gui. Also about the cdbus standard.
 
@@ -107,3 +108,16 @@ How to use cdbus-gui:
 * Write target speed to target register (0x104) (in revolutions/sec)
 
 ![cdbus images](images/cdbus_devices.png)
+
+# Simple foc textual api
+
+* The textual api can be used directly on the command line:
+* 1E1  enable motor
+* 1FR  do motor calibration
+* 1C1  select closed loop velocity control
+* 1LA5 set acceleration to 5 revolutions/sec2
+* 15  run the motor with 5 revolutions per second
+
+* Best ui for this api is **[Web Gui](https://webcontroller.simplefoc.com)**
+* Note that getting WebSerial running can be tricky onder Linux due to sandboxed Chromium
+ 

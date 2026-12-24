@@ -36,3 +36,11 @@
 * Code cleaning
 * Renamed al EFocCommand to FocCommand and all EFocEvent to FocEvent.
 * Added more documentation to the code
+
+## Version 0.3.0 dd 2026-12-24
+
+* User can select out of 2 apis: binary cdnet or textual simple-foc api
+* Adapted the tests to support the 2 possible api's
+* Default api (no feature switch): is the simple foc api
+* User can select for 1 (default), 2,3 or 4 motors with feature switch
+

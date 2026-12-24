@@ -25,7 +25,7 @@ embedded-hal = "1.0"
 # for the binary api, be sure to remove defmt feature, to decrease code size!
 fixed = {version="1.31", features=["defmt"]}
 foc = "0.3.0"
-foc-simple = {path = "../..", version = "0.2", features=[]}
+foc-simple = {path = "../..", version = "0.3", features=[]}
 heapless = {version = "0.9", default-features = false}
 log = {version = "0.4"}
 rtic = {features = ["thumbv7-backend", "test-critical-section"], version = "2.2"}
