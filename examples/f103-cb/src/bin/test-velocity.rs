@@ -188,14 +188,14 @@ mod app {
   async fn motor_task(mut cx: motor_task::Context) {
     info!("BLCD motor  with sinusiode driver, 1/4 torque, 1 rad/s");
     cx.shared.foc_simple.lock(|foc| {
-      foc.set_foc_mode(EFocMode::Calibration(None));
+      foc.foc_mode(EFocMode::Calibration(None), true);
     });
     info!("Calibration in progress");
     Mono::delay_until(Mono::now() + 5.secs()).await;
 
     info!("Calibration finished");
     cx.shared.foc_simple.lock(|foc| {
-      foc.set_foc_mode(EFocMode::Velocity(false));
+      foc.foc_mode(EFocMode::Velocity(false), true);
       foc.set_velocity_limit(I16F16::ONE * 10);
     });
     loop {

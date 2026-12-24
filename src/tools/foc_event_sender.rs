@@ -59,7 +59,7 @@ where
         let mut msg: String<100> = String::new();
         match motor_event {
           EFocCommand::MotorInfo => {
-            _ = core::write!(&mut msg, "1: motor 1\r\n2: motor 2\r\n");
+            _ = core::write!(&mut msg, "?1: motor 1\r\n?2: motor 2\r");
           }
           EFocCommand::Pid(p, _) => {
             let (param, pid_id) = match p {
