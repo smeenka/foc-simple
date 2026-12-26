@@ -162,6 +162,12 @@ where
         }
         EFocLimit::Acceleration(self.speed_acc * 100)
       }
+      EFocLimit::BackEmfFactor(b) => {
+        if do_set {
+          self.set_back_emf_factor(b);  
+        }
+        EFocLimit::BackEmfFactor(self.back_emf_factor * 1000)
+      }
     };
     result
   }

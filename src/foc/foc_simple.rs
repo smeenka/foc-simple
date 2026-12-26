@@ -232,7 +232,7 @@ where
     self.shaft_position_req = req;
   }
   pub fn set_back_emf_factor(&mut self, factor: I16F16) {
-    self.back_emf_factor = (factor.clamp(I16F16::ZERO, I16F16::ONE * 10)) / 1000;
+    self.back_emf_factor = (factor.clamp(I16F16::ZERO, I16F16::ONE * 100)) / 1000;
   }
   pub fn set_current_mode(&mut self, mode: ECurrentMode) {
     self.current_mode = mode;
@@ -312,7 +312,7 @@ where
           b: self.current_v,
         });
         let rotation_frame = park(cos_angle, sin_angle, twophase_frame);
-        self.pid_current_d.update(I16F16::ZERO, rotation_frame.d)
+        self.pid_current_d.update(I16F16::ZERO, -1 * rotation_frame.d)
       }
     };
     // send the values to the output stage

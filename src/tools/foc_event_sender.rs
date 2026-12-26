@@ -1,4 +1,4 @@
-use crate::{COMMAND_QUEUE_NR, EVENT_QUEUE_LEN, FocEvent, FocSerialTx};
+use crate::{COMMAND_QUEUE_NR, EVENT_QUEUE_LEN, FocEvent, FocSerialTx, foc::ECurrentMode};
 use defmt::info;
 use rtic_sync::channel::Receiver;
 
@@ -83,6 +83,7 @@ where
               EFocLimit::Voltage(v) => (v, "U"),
               EFocLimit::Velocity(v) => (v, "V"),
               EFocLimit::Acceleration(v) => (v, "A"),
+              EFocLimit::BackEmfFactor(v) => (v, "B"),
             };
             let result: f32 = pp.to_num();
             _ = core::write!(&mut msg, "{}L{}{:.4}\r\n", motor_nr, limit_id, result);
@@ -101,6 +102,15 @@ where
               _ => "6",
             };
             _ = core::write!(&mut msg, "{}C{}\r\n", motor_nr, mode);
+          }
+          EFocCommand::CurrentControl(m, _) => {
+            let mode = match m {
+              ECurrentMode::None => "0",
+              ECurrentMode::BackEmfModel => "3",
+              ECurrentMode::CurrentMeasure => "2",
+              _ => "0",
+            };
+            _ = core::write!(&mut msg, "{}T{}\r\n", motor_nr, mode);
           }
           EFocCommand::EnableStatus(s, _) => {
             _ = core::write!(&mut msg, "{}E{}\r\n", motor_nr, if s { 1 } else { 0 });

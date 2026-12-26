@@ -73,6 +73,7 @@ cfg_select! {
       Voltage(I16F16),      // voltage_q limit. Implemented inside a pid
       Velocity(I16F16),     // abs velocity limit in radians/sec
       Acceleration(I16F16), // acceleration limit in velocity mode in radians/sec2
+      BackEmfFactor(I16F16), // back emf factor for current feedbakc with backemf correction
     }
 
     #[derive(Clone, Debug, PartialEq)]

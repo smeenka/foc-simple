@@ -179,6 +179,7 @@ impl FocCommandLine {
       "U" => EFocLimit::Voltage(value),
       "V" => EFocLimit::Velocity(value),
       "A" => EFocLimit::Acceleration(value),
+      "B" => EFocLimit::BackEmfFactor(value),
       _ => return Err(EFocSimpleError::NotImplementedYet),
     };
     Ok(EFocCommand::Limit(limit, m.len() > 3))
@@ -289,7 +290,7 @@ impl FocCommandLine {
         // setter case
         match &m[2..3] {
           "0" => ECurrentMode::None,
-          "1" => ECurrentMode::BackEmfModel,
+          "3" => ECurrentMode::BackEmfModel,
           "2" => ECurrentMode::CurrentMeasure,
           _ => return Err(EFocSimpleError::NotImplementedYet),
         }
