@@ -83,7 +83,7 @@ pub struct FocSimple<D: PwmDriver> {
   pub(crate) monitor_packet1: Option<CdnetPacket>,
   #[cfg(feature = "api_cdnet")]
   pub(crate) monitor_packet2: Option<CdnetPacket>,
-  pub(crate) monitor_set: [bool;7]
+  pub(crate) monitor_set: [bool; 7],
 }
 
 #[derive(Debug)]
@@ -166,11 +166,11 @@ where
       monitor_packet1: None,
       #[cfg(feature = "api_cdnet")]
       monitor_packet2: None,
-      monitor_set: [false;7],
+      monitor_set: [false; 7],
     }
   }
 
-  pub fn set_motor_nr (&mut self, nr:usize) {
+  pub fn set_motor_nr(&mut self, nr: usize) {
     self.motor_nr = nr
   }
 

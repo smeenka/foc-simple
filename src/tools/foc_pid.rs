@@ -74,36 +74,45 @@ impl FocPid {
     _ => {
       // implementation for textual api
 
-      pub fn set_integral_max(&mut self, max:I16F16) {
+      pub fn set_integral_max(&mut self, max: I16F16) {
         self.integral_max = max.clamp(I16F16::ZERO, I16F16::MAX);
         self.integral_min = -1 * self.integral_max;
       }
 
       pub fn pid_param(&mut self, param: EPidParameter, do_set: bool) -> EPidParameter {
         match param {
-          EPidParameter::P(p) =>{
-            if do_set { self.kp = p  }
+          EPidParameter::P(p) => {
+            if do_set {
+              self.kp = p
+            }
             EPidParameter::P(self.kp)
           }
-          EPidParameter::I(i) =>{
-            if  do_set { self.ki = i }
+          EPidParameter::I(i) => {
+            if do_set {
+              self.ki = i
+            }
             EPidParameter::I(self.ki)
           }
-          EPidParameter::D(d) =>{
-            if do_set { self.kd = d }
+          EPidParameter::D(d) => {
+            if do_set {
+              self.kd = d
+            }
             EPidParameter::D(self.kd)
           }
-          EPidParameter::Limit(d) =>{
-            if do_set { self.output_max = d }
+          EPidParameter::Limit(d) => {
+            if do_set {
+              self.output_max = d
+            }
             EPidParameter::Limit(self.output_max)
           }
-          EPidParameter::Ramp(d) =>{
-            if do_set { self.integral_max = d }
+          EPidParameter::Ramp(d) => {
+            if do_set {
+              self.integral_max = d
+            }
             EPidParameter::Ramp(self.integral_max)
           }
         }
-      }      
-
+      }
     }
   }
 

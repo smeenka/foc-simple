@@ -1,6 +1,6 @@
 use fixed::types::{I6F26, I16F16, I32F32};
 
-use crate::{foc::{ECurrentMode, PwmDriver, foc_simple::FocSimple}};
+use crate::foc::{ECurrentMode, PwmDriver, foc_simple::FocSimple};
 
 #[cfg(not(feature = "api_cdnet"))]
 use crate::{EFocCommand, EFocMonitor};
@@ -107,7 +107,7 @@ where
       } // end of conditional code for feature api_cdnet
       _ => {
         // (default) textual interface for monitoring
-        if self.monitor_reload > 0 {  
+        if self.monitor_reload > 0 {
           self.monitor_count -= 1;
           if self.monitor_count <= 0 {
             // reload monitor counter
@@ -115,8 +115,7 @@ where
             let mut result = Vec::new();
             for i in 0..7 {
               if self.monitor_set[i] {
-                _ = result.push(
-                  match i {
+                _ = result.push(match i {
                   0 => self.target,
                   1 => self.voltage_request,
                   2 => self.voltage_d,
@@ -124,11 +123,13 @@ where
                   4 => self.current_v,
                   5 => self.velocity,
                   6 => I16F16::from_num(self.shaft_position_act.angle),
-                  _ => I16F16::ZERO
+                  _ => I16F16::ZERO,
                 });
-              } 
+              }
             }
-            _ = self.event_queue.try_send((self.motor_nr, EFocCommand::Monitor(EFocMonitor::Sample(result), false)));
+            _ = self
+              .event_queue
+              .try_send((self.motor_nr, EFocCommand::Monitor(EFocMonitor::Sample(result), false)));
           }
         } // end of textual monitor implementation
       }

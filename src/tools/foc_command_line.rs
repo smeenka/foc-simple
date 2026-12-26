@@ -1,9 +1,9 @@
 use crate::{
-  COMMAND_QUEUE_LEN, COMMAND_QUEUE_NR, EFocLimit, EFocMonitor, EFocSimpleError, EPid, EPidParameter,
-  Result, SERIAL_QUEUE_LEN,
+  COMMAND_QUEUE_LEN, COMMAND_QUEUE_NR, EFocLimit, EFocMonitor, EFocSimpleError, EPid, EPidParameter, Result,
+  SERIAL_QUEUE_LEN,
 };
-use defmt::info;
 use core::str::FromStr;
+use defmt::info;
 use fixed::types::I16F16;
 use rtic_sync::channel::{Receiver, Sender};
 
@@ -38,7 +38,7 @@ pub struct FocCommandLine {
 impl FocCommandLine {
   pub fn new(
     byte_recv: Receiver<'static, u8, SERIAL_QUEUE_LEN>,
-    senders: [Sender<'static, EFocCommand, COMMAND_QUEUE_LEN>; MAX_MOTOR_NR]
+    senders: [Sender<'static, EFocCommand, COMMAND_QUEUE_LEN>; MAX_MOTOR_NR],
   ) -> Self {
     FocCommandLine {
       byte_recv,
@@ -62,7 +62,7 @@ impl FocCommandLine {
           10 | 13 => {
             // skip CR or LF if on position 0. Thats the way to handle CRLF or LFCR
             if line_idx > 0 {
-              self.handle_line(&line[0..line_idx]); 
+              self.handle_line(&line[0..line_idx]);
               line_idx = 0;
               for i in 0..line.len() {
                 line[i] = 0x20; // space
@@ -91,26 +91,26 @@ impl FocCommandLine {
             "?" => {
               self.senders[0].try_send(EFocCommand::MotorInfo).ok();
             }
-            _ => info!("Unknown command ")
-          }
-          _ =>  {
+            _ => info!("Unknown command "),
+          },
+          _ => {
             if let Err(_e) = self.parse_line(linestr) {
               info!("Error in line: {}", linestr);
             }
-          } 
+          }
         }
       }
-      Err(_e) => info!("Unable to parse serial line")
+      Err(_e) => info!("Unable to parse serial line"),
     }
   }
 
   fn parse_line(&mut self, m: &str) -> Result<()> {
     let motor_nr = match usize::from_str(&m[0..1]) {
       Ok(m) => m,
-      Err(_e) => return Err(EFocSimpleError::MotorNrError)
+      Err(_e) => return Err(EFocSimpleError::MotorNrError),
     };
     if motor_nr >= MAX_MOTOR_NR {
-      return Err(EFocSimpleError::MotorNrError)
+      return Err(EFocSimpleError::MotorNrError);
     };
     let command = match &m[1..2] {
       "Q" | "D" | "V" | "A" => self.handle_pid_param(m),
